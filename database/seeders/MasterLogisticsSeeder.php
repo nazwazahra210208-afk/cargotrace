@@ -5,6 +5,8 @@ namespace Database\Seeders;
 use Illuminate\Database\Seeder;
 use App\Models\Location;
 use App\Models\Carrier;
+use App\Models\Shipment;
+use App\Models\User;
 
 class MasterLogisticsSeeder extends Seeder
 {
@@ -25,10 +27,10 @@ class MasterLogisticsSeeder extends Seeder
         ];
 
         foreach ($locations as $loc) {
-            Location::firstOrCreate(['name' => $loc['name']], $loc);
+            Location::updateOrCreate(['name' => $loc['name']], $loc);
         }
 
-        // 2. Daftar Perusahaan Pelayaran / Carrier Global & Nasional
+        // 2. Daftar Perusahaan Pelayaran / Carrier Global & Nasional (updateOrCreate agar Contact terisi)
         $carriers = [
             ['name' => 'Maersk Line', 'code' => 'MSK', 'contact' => '+45 3363 3363'],
             ['name' => 'Mediterranean Shipping Company (MSC)', 'code' => 'MSC', 'contact' => '+41 22 703 8888'],
@@ -41,7 +43,59 @@ class MasterLogisticsSeeder extends Seeder
         ];
 
         foreach ($carriers as $car) {
-            Carrier::firstOrCreate(['code' => $car['code']], $car);
+            Carrier::updateOrCreate(['code' => $car['code']], $car);
+        }
+
+        // 3. Daftar Data Tracking / Shipment Bawaan di Database
+        $customer = User::where('role', 'customer')->first() ?? User::first();
+        $cmaCgm = Carrier::where('code', 'CMG')->first();
+        $cosco = Carrier::where('code', 'COS')->first();
+        $samudera = Carrier::where('code', 'SMD')->first();
+
+        $tanjungPriok = Location::where('name', 'Pelabuhan Tanjung Priok')->first();
+        $tanjungPerak = Location::where('name', 'Pelabuhan Tanjung Perak')->first();
+        $rotterdam = Location::where('name', 'Port of Rotterdam')->first();
+        $busan = Location::where('name', 'Port of Busan')->first();
+        $tokyo = Location::where('name', 'Port of Tokyo')->first();
+        $singapore = Location::where('name', 'Port of Singapore')->first();
+
+        if ($customer && $cmaCgm && $cosco && $samudera && $tanjungPriok && $tanjungPerak && $rotterdam && $busan && $tokyo && $singapore) {
+            $shipments = [
+                [
+                    'tracking_number' => 'CRG-2026-003',
+                    'user_id' => $customer->id,
+                    'carrier_id' => $cmaCgm->id,
+                    'origin_id' => $tanjungPriok->id,
+                    'destination_id' => $rotterdam->id,
+                    'status' => 'In Transit',
+                    'eta' => '2026-12-10',
+                ],
+                [
+                    'tracking_number' => 'CRG-2026-004',
+                    'user_id' => $customer->id,
+                    'carrier_id' => $cosco->id,
+                    'origin_id' => $busan->id,
+                    'destination_id' => $tanjungPerak->id,
+                    'status' => 'Pending',
+                    'eta' => '2026-12-14',
+                ],
+                [
+                    'tracking_number' => 'CRG-2026-005',
+                    'user_id' => $customer->id,
+                    'carrier_id' => $samudera->id,
+                    'origin_id' => $singapore->id,
+                    'destination_id' => $tokyo->id,
+                    'status' => 'In Transit',
+                    'eta' => '2026-12-08',
+                ],
+            ];
+
+            foreach ($shipments as $ship) {
+                Shipment::updateOrCreate(
+                    ['tracking_number' => $ship['tracking_number']],
+                    $ship
+                );
+            }
         }
     }
 }
