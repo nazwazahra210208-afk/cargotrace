@@ -68,7 +68,7 @@
                     <label class="block text-xs font-bold uppercase tracking-wider text-blue-900 mb-2">
                         {{ session('locale') == 'en' ? 'Contact Number (Optional)' : 'Nomor Kontak (Opsional)' }}
                     </label>
-                    <input type="text" name="contact" value="{{ old('contact') }}" placeholder="Contoh: +62 21 555888" class="w-full bg-white/95 border border-blue-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-blue-700 shadow-inner font-medium">
+                    <input type="text" name="contact_number" value="{{ old('contact_number') }}" placeholder="Contoh: +62 21 555888" class="w-full bg-white/95 border border-blue-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-blue-700 shadow-inner font-medium">
                 </div>
 
                 <div class="pt-4 flex justify-end space-x-3">

@@ -79,7 +79,7 @@
                             <td class="p-4 font-mono text-xs text-blue-900 font-bold">#{{ $carrier->id }}</td>
                             <td class="p-4 font-bold text-slate-900">{{ $carrier->name }}</td>
                             <td class="p-4 font-mono text-xs text-blue-900 font-semibold">{{ $carrier->code }}</td>
-                            <td class="p-4 text-slate-600 font-medium">{{ $carrier->contact ?? '-' }}</td>
+                            <td class="p-4 text-slate-600 font-medium">{{ $carrier->contact_number ?? '-' }}</td>
                             <td class="p-4 text-center">
                                 <form action="{{ route('admin.carriers.destroy', $carrier->id) }}" method="POST" onsubmit="return confirm('{{ session('locale') == 'en' ? 'Are you sure you want to delete this carrier?' : 'Yakin ingin menghapus carrier ini?' }}');" class="inline">
                                     @csrf
