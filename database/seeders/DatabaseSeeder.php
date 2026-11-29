@@ -17,7 +17,7 @@ class DatabaseSeeder extends Seeder
     public function run(): void
     {
         // 1. Akun Administrator
-        $admin = User::updateOrCreate(
+        User::updateOrCreate(
             ['email' => 'admin@cargotrace.com'],
             [
                 'name' => 'System Administrator',
@@ -27,7 +27,7 @@ class DatabaseSeeder extends Seeder
         );
 
         // 2. Akun Logistics Operator
-        $operator = User::updateOrCreate(
+        User::updateOrCreate(
             ['email' => 'operator@cargotrace.com'],
             [
                 'name' => 'Logistics Operator',
@@ -72,28 +72,28 @@ class DatabaseSeeder extends Seeder
 
         $createdLocations = [];
         foreach ($locations as $loc) {
-            $createdLocations[] = Location::firstOrCreate(['name' => $loc['name']], $loc);
+            $createdLocations[] = Location::updateOrCreate(['name' => $loc['name']], $loc);
         }
 
-        // 5. Master Data Carrier / Perusahaan Pelayaran Global
+        // 5. Master Data Carrier / Perusahaan Pelayaran Global (lengkap dengan contact)
         $carriers = [
-            ['name' => 'Maersk Line', 'code' => 'MSK'],
-            ['name' => 'Mediterranean Shipping Company (MSC)', 'code' => 'MSC'],
-            ['name' => 'CMA CGM', 'code' => 'CMG'],
-            ['name' => 'COSCO Shipping', 'code' => 'COS'],
-            ['name' => 'Hapag-Lloyd', 'code' => 'HPL'],
-            ['name' => 'Evergreen Marine', 'code' => 'EMC'],
-            ['name' => 'PT Pelni (Persero)', 'code' => 'PLN'],
-            ['name' => 'PT Samudera Indonesia', 'code' => 'SMD'],
+            ['name' => 'Maersk Line', 'code' => 'MSK', 'contact' => '+45 3363 3363'],
+            ['name' => 'Mediterranean Shipping Company (MSC)', 'code' => 'MSC', 'contact' => '+41 22 703 8888'],
+            ['name' => 'CMA CGM', 'code' => 'CMG', 'contact' => '+33 4 88 91 90 00'],
+            ['name' => 'COSCO Shipping', 'code' => 'COS', 'contact' => '+86 21 6596 6666'],
+            ['name' => 'Hapag-Lloyd', 'code' => 'HPL', 'contact' => '+49 40 3001 0'],
+            ['name' => 'Evergreen Marine', 'code' => 'EMC', 'contact' => '+886 2 2505 7777'],
+            ['name' => 'PT Pelni (Persero)', 'code' => 'PLN', 'contact' => '+62 21 162'],
+            ['name' => 'PT Samudera Indonesia', 'code' => 'SMD', 'contact' => '+62 21 541 3000'],
         ];
 
         $createdCarriers = [];
         foreach ($carriers as $car) {
-            $createdCarriers[] = Carrier::firstOrCreate(['code' => $car['code']], $car);
+            $createdCarriers[] = Carrier::updateOrCreate(['code' => $car['code']], $car);
         }
 
         // 6. Data Contoh Pengiriman (Shipments)
-        if (count($createdLocations) >= 2 && count($createdCarriers) > 0 && count($createdCustomers) > 0) {
+        if (count($createdLocations) >= 10 && count($createdCarriers) >= 8 && count($createdCustomers) >= 2) {
             $shipments = [
                 [
                     'shipment_number' => 'CRG-2026-001',
@@ -121,10 +121,52 @@ class DatabaseSeeder extends Seeder
                     'expected_arrival_date' => now()->subDays(1),
                     'status' => 'Delivered',
                 ],
+                [
+                    'shipment_number' => 'CRG-2026-003',
+                    'user_id' => $createdCustomers[2]->id,
+                    'carrier_id' => $createdCarriers[2]->id,
+                    'origin_location_id' => $createdLocations[0]->id,
+                    'destination_location_id' => $createdLocations[4]->id,
+                    'cargo_type' => 'Produk Tekstil & Garmen Ekspor',
+                    'weight' => 2100.00,
+                    'volume' => 24.00,
+                    'expected_departure_date' => now()->subDays(1),
+                    'expected_arrival_date' => now()->addDays(11),
+                    'status' => 'In Transit',
+                ],
+                [
+                    'shipment_number' => 'CRG-2026-004',
+                    'user_id' => $createdCustomers[3]->id,
+                    'carrier_id' => $createdCarriers[3]->id,
+                    'origin_location_id' => $createdLocations[7]->id,
+                    'destination_location_id' => $createdLocations[1]->id,
+                    'cargo_type' => 'Bahan Baku Kemasan & Plastik',
+                    'weight' => 1640.75,
+                    'volume' => 18.40,
+                    'expected_departure_date' => now()->addDays(1),
+                    'expected_arrival_date' => now()->addDays(15),
+                    'status' => 'Pending',
+                ],
+                [
+                    'shipment_number' => 'CRG-2026-005',
+                    'user_id' => $createdCustomers[0]->id,
+                    'carrier_id' => $createdCarriers[7]->id,
+                    'origin_location_id' => $createdLocations[2]->id,
+                    'destination_location_id' => $createdLocations[9]->id,
+                    'cargo_type' => 'Peralatan Medis & Laboratorium',
+                    'weight' => 620.00,
+                    'volume' => 6.75,
+                    'expected_departure_date' => now()->subDays(3),
+                    'expected_arrival_date' => now()->addDays(9),
+                    'status' => 'In Transit',
+                ],
             ];
 
             foreach ($shipments as $shp) {
-                Shipment::firstOrCreate(['shipment_number' => $shp['shipment_number']], $shp);
+                Shipment::updateOrCreate(
+                    ['shipment_number' => $shp['shipment_number']],
+                    $shp
+                );
             }
         }
     }
