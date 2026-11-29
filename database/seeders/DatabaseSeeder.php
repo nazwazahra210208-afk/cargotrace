@@ -75,16 +75,16 @@ class DatabaseSeeder extends Seeder
             $createdLocations[] = Location::updateOrCreate(['name' => $loc['name']], $loc);
         }
 
-        // 5. Master Data Carrier / Perusahaan Pelayaran Global (lengkap dengan contact)
+        // 5. Master Data Carrier / Perusahaan Pelayaran Global (pakai contact_number sesuai migration)
         $carriers = [
-            ['name' => 'Maersk Line', 'code' => 'MSK', 'contact' => '+45 3363 3363'],
-            ['name' => 'Mediterranean Shipping Company (MSC)', 'code' => 'MSC', 'contact' => '+41 22 703 8888'],
-            ['name' => 'CMA CGM', 'code' => 'CMG', 'contact' => '+33 4 88 91 90 00'],
-            ['name' => 'COSCO Shipping', 'code' => 'COS', 'contact' => '+86 21 6596 6666'],
-            ['name' => 'Hapag-Lloyd', 'code' => 'HPL', 'contact' => '+49 40 3001 0'],
-            ['name' => 'Evergreen Marine', 'code' => 'EMC', 'contact' => '+886 2 2505 7777'],
-            ['name' => 'PT Pelni (Persero)', 'code' => 'PLN', 'contact' => '+62 21 162'],
-            ['name' => 'PT Samudera Indonesia', 'code' => 'SMD', 'contact' => '+62 21 541 3000'],
+            ['name' => 'Maersk Line', 'code' => 'MSK', 'contact_number' => '+45 3363 3363'],
+            ['name' => 'Mediterranean Shipping Company (MSC)', 'code' => 'MSC', 'contact_number' => '+41 22 703 8888'],
+            ['name' => 'CMA CGM', 'code' => 'CMG', 'contact_number' => '+33 4 88 91 90 00'],
+            ['name' => 'COSCO Shipping', 'code' => 'COS', 'contact_number' => '+86 21 6596 6666'],
+            ['name' => 'Hapag-Lloyd', 'code' => 'HPL', 'contact_number' => '+49 40 3001 0'],
+            ['name' => 'Evergreen Marine', 'code' => 'EMC', 'contact_number' => '+886 2 2505 7777'],
+            ['name' => 'PT Pelni (Persero)', 'code' => 'PLN', 'contact_number' => '+62 21 162'],
+            ['name' => 'PT Samudera Indonesia', 'code' => 'SMD', 'contact_number' => '+62 21 541 3000'],
         ];
 
         $createdCarriers = [];
@@ -93,7 +93,7 @@ class DatabaseSeeder extends Seeder
         }
 
         // 6. Data Contoh Pengiriman (Shipments)
-        if (count($createdLocations) >= 10 && count($createdCarriers) >= 8 && count($createdCustomers) >= 2) {
+        if (count($createdLocations) >= 10 && count($createdCarriers) >= 8 && count($createdCustomers) >= 4) {
             $shipments = [
                 [
                     'shipment_number' => 'CRG-2026-001',
@@ -145,7 +145,7 @@ class DatabaseSeeder extends Seeder
                     'volume' => 18.40,
                     'expected_departure_date' => now()->addDays(1),
                     'expected_arrival_date' => now()->addDays(15),
-                    'status' => 'Pending',
+                    'status' => 'BOOKED',
                 ],
                 [
                     'shipment_number' => 'CRG-2026-005',
