@@ -54,7 +54,7 @@
                     <label class="block text-xs font-bold uppercase tracking-wider text-blue-900 mb-2">
                         {{ session('locale') == 'en' ? 'Tracking Number' : 'Nomor Resi (Tracking Number)' }}
                     </label>
-                    <input type="text" name="tracking_number" value="{{ old('tracking_number') }}" placeholder="Contoh: CT-2026-9988" required class="w-full bg-white/95 border border-blue-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-blue-700 shadow-inner font-medium">
+                    <input type="text" name="shipment_number" value="{{ old('shipment_number') }}" placeholder="Contoh: CT-2026-9988" required class="w-full bg-white/95 border border-blue-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-blue-700 shadow-inner font-medium">
                 </div>
 
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -65,7 +65,7 @@
                         <select name="user_id" required class="w-full bg-white/95 border border-blue-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-blue-700 shadow-inner font-medium text-slate-800">
                             <option value="">{{ session('locale') == 'en' ? 'Select Customer' : 'Pilih Customer' }}</option>
                             @foreach($customers ?? [] as $cust)
-                                <option value="{{ $cust->id }}">{{ $cust->name }}</option>
+                                <option value="{{ $cust->id }}" {{ old('user_id') == $cust->id ? 'selected' : '' }}>{{ $cust->name }}</option>
                             @endforeach
                         </select>
                     </div>
@@ -76,7 +76,7 @@
                         <select name="carrier_id" required class="w-full bg-white/95 border border-blue-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-blue-700 shadow-inner font-medium text-slate-800">
                             <option value="">{{ session('locale') == 'en' ? 'Select Carrier' : 'Pilih Carrier' }}</option>
                             @foreach($carriers ?? [] as $carrier)
-                                <option value="{{ $carrier->id }}">{{ $carrier->name }}</option>
+                                <option value="{{ $carrier->id }}" {{ old('carrier_id') == $carrier->id ? 'selected' : '' }}>{{ $carrier->name }}</option>
                             @endforeach
                         </select>
                     </div>
@@ -87,10 +87,10 @@
                         <label class="block text-xs font-bold uppercase tracking-wider text-blue-900 mb-2">
                             {{ session('locale') == 'en' ? 'Origin Location' : 'Lokasi Asal (Origin)' }}
                         </label>
-                        <select name="origin_id" required class="w-full bg-white/95 border border-blue-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-blue-700 shadow-inner font-medium text-slate-800">
+                        <select name="origin_location_id" required class="w-full bg-white/95 border border-blue-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-blue-700 shadow-inner font-medium text-slate-800">
                             <option value="">{{ session('locale') == 'en' ? 'Select Origin' : 'Pilih Asal' }}</option>
                             @foreach($locations ?? [] as $loc)
-                                <option value="{{ $loc->id }}">{{ $loc->name }} ({{ $loc->city }})</option>
+                                <option value="{{ $loc->id }}" {{ old('origin_location_id') == $loc->id ? 'selected' : '' }}>{{ $loc->name }} ({{ $loc->city }})</option>
                             @endforeach
                         </select>
                     </div>
@@ -98,10 +98,10 @@
                         <label class="block text-xs font-bold uppercase tracking-wider text-blue-900 mb-2">
                             {{ session('locale') == 'en' ? 'Destination Location' : 'Lokasi Tujuan (Destination)' }}
                         </label>
-                        <select name="destination_id" required class="w-full bg-white/95 border border-blue-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-blue-700 shadow-inner font-medium text-slate-800">
+                        <select name="destination_location_id" required class="w-full bg-white/95 border border-blue-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-blue-700 shadow-inner font-medium text-slate-800">
                             <option value="">{{ session('locale') == 'en' ? 'Select Destination' : 'Pilih Tujuan' }}</option>
                             @foreach($locations ?? [] as $loc)
-                                <option value="{{ $loc->id }}">{{ $loc->name }} ({{ $loc->city }})</option>
+                                <option value="{{ $loc->id }}" {{ old('destination_location_id') == $loc->id ? 'selected' : '' }}>{{ $loc->name }} ({{ $loc->city }})</option>
                             @endforeach
                         </select>
                     </div>
@@ -112,19 +112,19 @@
                         <label class="block text-xs font-bold uppercase tracking-wider text-blue-900 mb-2">
                             {{ session('locale') == 'en' ? 'Cargo Type' : 'Tipe Kargo' }}
                         </label>
-                        <input type="text" name="cargo_type" placeholder="Contoh: Elektronik / Dokumen" required class="w-full bg-white/95 border border-blue-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-blue-700 shadow-inner font-medium">
+                        <input type="text" name="cargo_type" value="{{ old('cargo_type') }}" placeholder="Contoh: Elektronik / Dokumen" required class="w-full bg-white/95 border border-blue-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-blue-700 shadow-inner font-medium">
                     </div>
                     <div>
                         <label class="block text-xs font-bold uppercase tracking-wider text-blue-900 mb-2">
                             {{ session('locale') == 'en' ? 'Weight (KG)' : 'Berat (KG)' }}
                         </label>
-                        <input type="number" step="0.1" name="weight" placeholder="10.5" required class="w-full bg-white/95 border border-blue-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-blue-700 shadow-inner font-medium">
+                        <input type="number" step="0.1" name="weight" value="{{ old('weight') }}" placeholder="10.5" required class="w-full bg-white/95 border border-blue-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-blue-700 shadow-inner font-medium">
                     </div>
                     <div>
                         <label class="block text-xs font-bold uppercase tracking-wider text-blue-900 mb-2">
                             {{ session('locale') == 'en' ? 'Volume (M³)' : 'Volume (M³)' }}
                         </label>
-                        <input type="number" step="0.1" name="volume" placeholder="1.2" required class="w-full bg-white/95 border border-blue-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-blue-700 shadow-inner font-medium">
+                        <input type="number" step="0.1" name="volume" value="{{ old('volume') }}" placeholder="1.2" required class="w-full bg-white/95 border border-blue-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-blue-700 shadow-inner font-medium">
                     </div>
                 </div>
 
@@ -133,13 +133,13 @@
                         <label class="block text-xs font-bold uppercase tracking-wider text-blue-900 mb-2">
                             {{ session('locale') == 'en' ? 'Departure Date' : 'Estimasi Berangkat' }}
                         </label>
-                        <input type="date" name="departure_date" required class="w-full bg-white/95 border border-blue-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-blue-700 shadow-inner font-medium">
+                        <input type="date" name="expected_departure_date" value="{{ old('expected_departure_date') }}" required class="w-full bg-white/95 border border-blue-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-blue-700 shadow-inner font-medium">
                     </div>
                     <div>
                         <label class="block text-xs font-bold uppercase tracking-wider text-blue-900 mb-2">
                             {{ session('locale') == 'en' ? 'Estimated Time of Arrival (ETA)' : 'Estimasi Tiba (ETA)' }}
                         </label>
-                        <input type="date" name="eta" required class="w-full bg-white/95 border border-blue-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-blue-700 shadow-inner font-medium">
+                        <input type="date" name="expected_arrival_date" value="{{ old('expected_arrival_date') }}" required class="w-full bg-white/95 border border-blue-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-blue-700 shadow-inner font-medium">
                     </div>
                 </div>
 
