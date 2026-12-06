@@ -467,13 +467,21 @@ class CargoTraceTest extends TestCase
 
         $this->actingAs($admin)->get('/admin/dashboard')->assertStatus(200);
         $this->actingAs($admin)->get('/admin/shipments')->assertStatus(200);
+        $this->actingAs($admin)->get('/admin/shipments/create')->assertStatus(200);
         $this->actingAs($admin)->get('/admin/shipments/'.$shipment->id.'/edit')->assertStatus(200);
+        $this->actingAs($admin)->get('/admin/carriers')->assertStatus(200);
+        $this->actingAs($admin)->get('/admin/carriers/create')->assertStatus(200);
+        $this->actingAs($admin)->get('/admin/locations')->assertStatus(200);
         $this->actingAs($admin)->get('/admin/locations/create')->assertStatus(200);
+        $this->actingAs($admin)->get('/admin/users')->assertStatus(200);
+        $this->actingAs($admin)->get('/admin/users/create')->assertStatus(200);
         $this->actingAs($operator)->get('/dashboard')->assertStatus(200);
         $this->actingAs($operator)->get('/shipments')->assertStatus(200);
         $this->actingAs($operator)->get('/shipments/create')->assertStatus(200);
         $this->actingAs($operator)->get('/track/'.$shipment->shipment_number)->assertStatus(200);
         $this->actingAs($customer)->get('/dashboard')->assertStatus(200);
         $this->actingAs($customer)->get('/track/'.$shipment->shipment_number)->assertStatus(200);
+        $this->get('/track')->assertStatus(200);
+        $this->get('/login')->assertStatus(200);
     }
 }

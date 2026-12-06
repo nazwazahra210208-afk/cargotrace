@@ -1,155 +1,129 @@
-<!DOCTYPE html>
-<html lang="{{ session('locale', 'id') }}">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{{ session('locale', 'id') == 'en' ? 'Customer Dashboard - CargoTrace' : 'Dashboard Customer - CargoTrace' }}</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <style>
-        .light-glass {
-            background: rgba(255, 255, 255, 0.92);
-            backdrop-filter: blur(16px);
-            border: 1px solid rgba(191, 219, 254, 0.6);
-        }
-    </style>
-</head>
-<body class="bg-slate-100 text-slate-800 font-sans min-h-screen relative bg-cover bg-center" style="background-image: linear-gradient(to bottom, rgba(241, 245, 249, 0.88), rgba(226, 232, 240, 0.96)), url('https://images.unsplash.com/photo-1586528116311-ad8dd3c8310d?q=80&w=1920&auto=format&fit=crop');">
+@extends('layouts.app')
 
-    <!-- Navbar -->
-    <nav class="light-glass border-b border-blue-200 sticky top-0 z-50 px-6 py-4 shadow-sm">
-        <div class="container mx-auto flex justify-between items-center">
-            <div class="flex items-center space-x-3">
-                <div class="bg-blue-900 text-white p-2 rounded-xl shadow">🚢</div>
-                <h1 class="text-xl font-extrabold tracking-wide text-blue-950">
-                    CargoTrace <span class="text-blue-700 font-medium">— {{ session('locale', 'id') == 'en' ? 'Customer Portal' : 'Portal Pelanggan' }}</span>
+@section('title', session('locale', 'id') == 'en' ? 'Customer Dashboard - CargoTrace' : 'Dashboard Customer - CargoTrace')
+@section('portal_label', 'Customer Portal')
+
+@section('content')
+    @php $locale = session('locale', 'id'); @endphp
+
+    <!-- Welcome & Quick Track Card -->
+    <section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 sm:p-8 border-l-4 border-l-navy-900 space-y-6">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div class="space-y-1">
+                <span class="inline-flex items-center text-xs font-semibold uppercase tracking-wider text-navy-700 bg-navy-50 px-3 py-1 rounded-full border border-navy-100">
+                    Customer Shipment Visibility
+                </span>
+                <h1 class="text-2xl sm:text-3xl font-extrabold text-navy-900 tracking-tight">
+                    {{ $locale === 'en' ? 'Welcome, ' . (auth()->user()->name ?? 'Customer') : 'Selamat Datang, ' . (auth()->user()->name ?? 'Pelanggan') }}
                 </h1>
-            </div>
-
-            <div class="flex items-center space-x-4">
-                <div class="flex space-x-2 text-sm bg-white/90 px-3.5 py-1.5 rounded-full border border-blue-200 shadow-inner font-semibold">
-                    <a href="{{ route('admin.lang', 'id') }}" class="{{ session('locale', 'id') == 'id' ? 'text-blue-900 underline' : 'text-slate-400' }}">ID</a>
-                    <span class="text-blue-200">|</span>
-                    <a href="{{ route('admin.lang', 'en') }}" class="{{ session('locale', 'id') == 'en' ? 'text-blue-900 underline' : 'text-slate-400' }}">EN</a>
-                </div>
-
-                <form action="/logout" method="POST" class="inline">
-                    @csrf
-                    <button type="submit" class="bg-blue-950 hover:bg-blue-900 text-white px-5 py-2 rounded-full text-sm font-semibold transition shadow-md">
-                        {{ session('locale', 'id') == 'en' ? 'Logout' : 'Keluar' }}
-                    </button>
-                </form>
-            </div>
-        </div>
-    </nav>
-
-    <div class="container mx-auto p-6 space-y-8 relative z-10">
-
-        @if(session('success'))
-            <div class="bg-emerald-50 border border-emerald-300 text-emerald-900 px-5 py-4 rounded-2xl text-sm font-semibold shadow-sm">
-                {{ session('success') }}
-            </div>
-        @endif
-
-        @if(session('error'))
-            <div class="bg-red-50 border border-red-300 text-red-800 px-5 py-4 rounded-2xl text-sm font-semibold shadow-sm">
-                {{ session('error') }}
-            </div>
-        @endif
-
-        <!-- Welcome Banner -->
-        <div class="light-glass rounded-2xl p-8 shadow-lg border-l-8 border-blue-900 flex flex-col md:flex-row justify-between items-start md:items-center">
-            <div>
-                <h2 class="text-3xl font-black text-blue-950 mb-2">
-                    {{ session('locale', 'id') == 'en' ? 'Welcome, ' . (auth()->user()->name ?? 'Customer') . '!' : 'Selamat Datang, ' . (auth()->user()->name ?? 'Pelanggan') . '!' }}
-                </h2>
-                <p class="text-slate-600 text-sm md:text-base font-medium">
-                    {{ session('locale', 'id') == 'en' ? 'Track your active cargo shipments and monitor global maritime routes seamlessly.' : 'Pantau pengiriman kargo aktif Anda dan lacak rute pelayaran maritim dengan mudah.' }}
+                <p class="text-sm text-slate-600">
+                    {{ $locale === 'en'
+                        ? 'Track your cargo status, inspect maritime routes, monitor ETA delays, and review real-time notifications.'
+                        : 'Pantau status pengiriman Anda, lihat rute pada peta maritim, cek ketepatan ETA, dan baca notifikasi terkini.' }}
                 </p>
             </div>
-            <div class="mt-4 md:mt-0 bg-blue-950 text-blue-100 border border-blue-800 px-4 py-2 rounded-xl text-xs font-mono font-bold tracking-wider shadow">
-                ACCOUNT TYPE: CUSTOMER
-            </div>
         </div>
 
-        <!-- Quick Track Box -->
-        <div class="light-glass rounded-2xl p-6 shadow-md border border-blue-200">
-            <h3 class="text-lg font-extrabold text-blue-950 mb-4 flex items-center space-x-2">
-                <span>🔍</span>
-                <span>{{ session('locale', 'id') == 'en' ? 'Quick Shipment Tracking' : 'Lacak Resi Pengiriman Cepat' }}</span>
-            </h3>
-            <form action="{{ url('/track/search') }}" method="POST" class="flex flex-col md:flex-row gap-4">
-                @csrf
-                <input type="text" name="shipment_number" placeholder="{{ session('locale', 'id') == 'en' ? 'Enter your tracking number (e.g., CRG-2026-001)' : 'Masukkan nomor resi Anda (contoh: CRG-2026-001)' }}" required class="flex-1 bg-white/95 border border-blue-200 rounded-xl px-4 py-3 text-sm uppercase font-mono focus:outline-none focus:border-blue-700 shadow-inner font-medium">
-                <button type="submit" class="bg-blue-950 hover:bg-blue-900 text-white px-8 py-3 rounded-xl text-sm font-bold transition shadow-md">
-                    {{ session('locale', 'id') == 'en' ? 'Track Cargo' : 'Lacak Kargo' }}
-                </button>
-            </form>
-        </div>
+        <form action="{{ url('/track/search') }}" method="POST" class="flex flex-col sm:flex-row gap-3 pt-2 border-t border-slate-100">
+            @csrf
+            <input
+                type="text"
+                name="shipment_number"
+                required
+                placeholder="{{ $locale === 'en' ? 'Enter your tracking number (e.g., CRG-2026-001)' : 'Masukkan nomor resi Anda (contoh: CRG-2026-001)' }}"
+                class="flex-1 rounded-xl border border-slate-300 bg-slate-50 focus:bg-white px-4 py-3 text-sm font-mono uppercase focus:outline-none focus:border-navy-700"
+            >
+            <button type="submit" class="bg-navy-900 hover:bg-navy-800 text-white px-6 py-3 rounded-xl text-sm font-semibold shadow-sm transition shrink-0">
+                {{ $locale === 'en' ? 'Track Shipment' : 'Lacak Pengiriman' }}
+            </button>
+        </form>
+    </section>
 
-        <!-- Statistik Ringkasan Pengiriman Customer -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
-            <a href="{{ url('/dashboard#riwayat-pengiriman') }}" class="light-glass p-5 rounded-2xl shadow-md border border-blue-200 hover:border-blue-500 transition">
-                <p class="text-xs uppercase font-bold text-blue-900">Total Shipments</p>
-                <h3 class="text-3xl font-black text-blue-950 mt-2">{{ $totalShipments ?? 0 }}</h3>
-            </a>
-            <a href="{{ url('/dashboard?status=IN_TRANSIT#riwayat-pengiriman') }}" class="light-glass p-5 rounded-2xl shadow-md border border-blue-200 hover:border-blue-500 transition">
-                <p class="text-xs uppercase font-bold text-blue-900">In Transit</p>
-                <h3 class="text-3xl font-black text-blue-700 mt-2">{{ $inTransitCount ?? 0 }}</h3>
-            </a>
-            <a href="{{ url('/dashboard?status=DELIVERED#riwayat-pengiriman') }}" class="light-glass p-5 rounded-2xl shadow-md border border-emerald-200 hover:border-emerald-500 transition">
-                <p class="text-xs uppercase font-bold text-emerald-900">Delivered</p>
-                <h3 class="text-3xl font-black text-emerald-700 mt-2">{{ $deliveredCount ?? 0 }}</h3>
-            </a>
-            <a href="{{ url('/dashboard?delayed=1#riwayat-pengiriman') }}" class="light-glass p-5 rounded-2xl shadow-md border border-rose-200 hover:border-rose-500 transition">
-                <p class="text-xs uppercase font-bold text-rose-900">Delayed</p>
-                <h3 class="text-3xl font-black text-rose-700 mt-2">{{ $delayedCount ?? 0 }}</h3>
-            </a>
-            <div class="light-glass p-5 rounded-2xl shadow-md border border-amber-200">
-                <p class="text-xs uppercase font-bold text-amber-900">Active Exceptions</p>
-                <h3 class="text-3xl font-black text-amber-700 mt-2">{{ $openExceptionsCount ?? 0 }}</h3>
-            </div>
-        </div>
+    <!-- Summary KPI Cards -->
+    <section class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
+        <a href="{{ url('/dashboard#riwayat-pengiriman') }}" class="bg-navy-900 text-white rounded-2xl p-5 shadow-sm hover:bg-navy-800 transition">
+            <p class="text-xs font-semibold uppercase tracking-wider text-navy-200">Total Shipments</p>
+            <h3 class="text-3xl font-extrabold mt-2">{{ $totalShipments ?? 0 }}</h3>
+            <p class="text-xs text-navy-200 mt-1">{{ $locale === 'en' ? 'Show all' : 'Tampilkan semua' }}</p>
+        </a>
 
-        <!-- In-App Notifications Panel -->
-        <div class="light-glass rounded-2xl p-6 shadow-md border border-blue-200 space-y-4">
-            <div class="flex flex-wrap justify-between items-center gap-2">
-                <h3 class="text-lg font-extrabold text-blue-950 flex items-center gap-2">
-                    <span>🔔</span>
-                    <span>{{ session('locale', 'id') == 'en' ? 'Notifications' : 'Notifikasi Pengiriman' }}</span>
-                    @if(($unreadNotificationsCount ?? 0) > 0)
-                        <span class="bg-rose-600 text-white text-xs font-bold px-2.5 py-0.5 rounded-full">
-                            {{ $unreadNotificationsCount }} Unread
-                        </span>
-                    @endif
+        <a href="{{ url('/dashboard?status=IN_TRANSIT#riwayat-pengiriman') }}" class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm hover:border-navy-600 transition">
+            <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">In Transit</p>
+            <h3 class="text-3xl font-extrabold text-navy-700 mt-2">{{ $inTransitCount ?? 0 }}</h3>
+            <p class="text-xs text-slate-500 mt-1">{{ $locale === 'en' ? 'On the way' : 'Dalam perjalanan' }}</p>
+        </a>
+
+        <a href="{{ url('/dashboard?status=DELIVERED#riwayat-pengiriman') }}" class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm hover:border-emerald-500 transition">
+            <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Delivered</p>
+            <h3 class="text-3xl font-extrabold text-emerald-700 mt-2">{{ $deliveredCount ?? 0 }}</h3>
+            <p class="text-xs text-slate-500 mt-1">{{ $locale === 'en' ? 'Arrived' : 'Sudah tiba' }}</p>
+        </a>
+
+        <a href="{{ url('/dashboard?delayed=1#riwayat-pengiriman') }}" class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm hover:border-rose-400 transition">
+            <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Delayed</p>
+            <h3 class="text-3xl font-extrabold text-rose-700 mt-2">{{ $delayedCount ?? 0 }}</h3>
+            <p class="text-xs text-slate-500 mt-1">{{ $locale === 'en' ? 'Behind ETA' : 'Terlambat' }}</p>
+        </a>
+
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm col-span-2 sm:col-span-1">
+            <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Active Exceptions</p>
+            <h3 class="text-3xl font-extrabold text-amber-700 mt-2">{{ $openExceptionsCount ?? 0 }}</h3>
+            <p class="text-xs text-slate-500 mt-1">{{ $locale === 'en' ? 'Under review' : 'Dalam penanganan' }}</p>
+        </div>
+    </section>
+
+    <!-- In-App Notifications -->
+    <section class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="px-6 py-4 border-b border-slate-200 flex flex-wrap justify-between items-center gap-3">
+            <div class="flex items-center gap-2.5">
+                <span class="text-base">🔔</span>
+                <h3 class="text-base font-bold text-navy-900">
+                    {{ $locale === 'en' ? 'Notifications' : 'Notifikasi Pengiriman' }}
                 </h3>
-
                 @if(($unreadNotificationsCount ?? 0) > 0)
-                    <form action="{{ route('notifications.readAll') }}" method="POST">
-                        @csrf
-                        <button type="submit" class="text-xs font-bold text-blue-900 hover:underline">
-                            {{ session('locale', 'id') == 'en' ? 'Mark all as read' : 'Tandai semua dibaca' }}
-                        </button>
-                    </form>
+                    <span class="bg-navy-900 text-white text-[11px] font-bold px-2.5 py-0.5 rounded-full">
+                        {{ $unreadNotificationsCount }} {{ $locale === 'en' ? 'Unread' : 'Baru' }}
+                    </span>
                 @endif
             </div>
 
+            @if(($unreadNotificationsCount ?? 0) > 0)
+                <form action="{{ route('notifications.readAll') }}" method="POST">
+                    @csrf
+                    <button type="submit" class="text-xs font-semibold text-navy-700 hover:text-navy-900 hover:underline">
+                        {{ $locale === 'en' ? 'Mark all as read' : 'Tandai semua sudah dibaca' }}
+                    </button>
+                </form>
+            @endif
+        </div>
+
+        <div class="p-6">
             @if(isset($notifications) && $notifications->count() > 0)
-                <div class="space-y-2">
+                <div class="space-y-2.5">
                     @foreach($notifications as $notif)
-                        <div class="flex flex-wrap justify-between items-center gap-3 p-3.5 rounded-xl border {{ $notif->read_at ? 'bg-white/60 border-slate-200' : 'bg-blue-50 border-blue-300' }}">
-                            <div>
-                                <p class="text-sm font-bold text-blue-950">{{ $notif->title }}</p>
-                                <p class="text-xs text-slate-600 mt-0.5">{{ $notif->message }}</p>
-                                <p class="text-[11px] font-mono text-slate-400 mt-1">{{ $notif->created_at?->diffForHumans() }}</p>
+                        <div class="flex flex-wrap justify-between items-center gap-3 p-4 rounded-xl border transition {{ $notif->read_at ? 'bg-slate-50/50 border-slate-200' : 'bg-navy-50/70 border-navy-200' }}">
+                            <div class="space-y-0.5">
+                                <div class="flex items-center gap-2">
+                                    @if(! $notif->read_at)
+                                        <span class="w-2 h-2 rounded-full bg-navy-900"></span>
+                                    @endif
+                                    <p class="text-sm font-bold text-navy-900">{{ $notif->title }}</p>
+                                </div>
+                                <p class="text-xs text-slate-600">{{ $notif->message }}</p>
+                                <p class="text-[11px] font-mono text-slate-400">{{ $notif->created_at?->diffForHumans() }}</p>
                             </div>
                             <div class="flex items-center gap-2">
                                 @if($notif->shipment)
-                                    <a href="{{ url('/track/' . $notif->shipment->shipment_number) }}" class="text-xs font-bold text-blue-800 hover:underline">View</a>
+                                    <a href="{{ url('/track/' . $notif->shipment->shipment_number) }}" class="text-xs font-semibold text-navy-700 hover:text-navy-900 px-3 py-1.5 rounded-lg border border-navy-200 bg-white">
+                                        {{ $locale === 'en' ? 'View' : 'Lihat' }}
+                                    </a>
                                 @endif
                                 @if(! $notif->read_at)
                                     <form action="{{ route('notifications.read', $notif->id) }}" method="POST">
                                         @csrf
-                                        <button type="submit" class="bg-blue-950 text-white px-2.5 py-1 rounded-lg text-[11px] font-bold">Read</button>
+                                        <button type="submit" class="bg-navy-900 hover:bg-navy-800 text-white px-3 py-1.5 rounded-lg text-xs font-semibold transition">
+                                            {{ $locale === 'en' ? 'Mark Read' : 'Dibaca' }}
+                                        </button>
                                     </form>
                                 @endif
                             </div>
@@ -157,103 +131,122 @@
                     @endforeach
                 </div>
             @else
-                <p class="text-sm text-slate-500">Belum ada notifikasi baru.</p>
+                <p class="text-sm text-slate-500 text-center py-4">
+                    {{ $locale === 'en' ? 'No notifications yet.' : 'Belum ada notifikasi saat ini.' }}
+                </p>
             @endif
         </div>
+    </section>
 
-        <!-- Tabel Daftar Kiriman Milik Customer (Dengan Filter & Pagination) -->
-        <div id="riwayat-pengiriman" class="light-glass rounded-2xl p-6 shadow-md border border-blue-200 space-y-4">
-            <h3 class="text-lg font-extrabold text-blue-950 flex items-center space-x-2">
-                <span>📋</span>
-                <span>{{ session('locale', 'id') == 'en' ? 'My Cargo Shipments History' : 'Riwayat Pengiriman Kargo Saya' }}</span>
-            </h3>
+    <!-- My Shipments History Table -->
+    <section id="riwayat-pengiriman" class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="px-6 py-5 border-b border-slate-200 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                    <h3 class="text-base font-bold text-navy-900">{{ $locale === 'en' ? 'My Cargo Shipments' : 'Riwayat Pengiriman Saya' }}</h3>
+                    <p class="text-xs text-slate-500 mt-0.5">{{ $locale === 'en' ? 'Filter by shipment number, status, carrier, or ETA condition' : 'Filter berdasarkan nomor resi, status, carrier, atau kondisi ETA' }}</p>
+                </div>
+            </div>
 
-            <form method="GET" action="{{ url('/dashboard') }}" class="grid grid-cols-1 md:grid-cols-5 gap-3">
-                <input type="text" name="search" value="{{ request('search') }}" placeholder="Resi / Cargo..." class="rounded-xl border border-blue-200 bg-white px-3.5 py-2 text-sm">
-                <select name="status" class="rounded-xl border border-blue-200 bg-white px-3 py-2 text-sm">
+            <form method="GET" action="{{ url('/dashboard') }}" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+                <input type="text" name="search" value="{{ request('search') }}" placeholder="Resi / Cargo..." class="rounded-xl border border-slate-300 bg-slate-50 focus:bg-white px-3.5 py-2 text-sm focus:outline-none focus:border-navy-700">
+
+                <select name="status" class="rounded-xl border border-slate-300 bg-slate-50 focus:bg-white px-3 py-2 text-sm focus:outline-none focus:border-navy-700">
                     <option value="">Semua Status</option>
                     @foreach(config('cargotrace.statuses', ['CREATED', 'BOOKED', 'PICKED_UP', 'IN_TRANSIT', 'DELIVERED']) as $st)
                         <option value="{{ $st }}" {{ strtoupper(str_replace(' ', '_', (string) request('status'))) === $st ? 'selected' : '' }}>{{ $st }}</option>
                     @endforeach
                 </select>
-                <select name="carrier_id" class="rounded-xl border border-blue-200 bg-white px-3 py-2 text-sm">
+
+                <select name="carrier_id" class="rounded-xl border border-slate-300 bg-slate-50 focus:bg-white px-3 py-2 text-sm focus:outline-none focus:border-navy-700">
                     <option value="">Semua Carrier</option>
                     @foreach($carriers ?? [] as $car)
                         <option value="{{ $car->id }}" {{ request('carrier_id') == $car->id ? 'selected' : '' }}>{{ $car->name }}</option>
                     @endforeach
                 </select>
-                <select name="delayed" class="rounded-xl border border-blue-200 bg-white px-3 py-2 text-sm">
+
+                <select name="delayed" class="rounded-xl border border-slate-300 bg-slate-50 focus:bg-white px-3 py-2 text-sm focus:outline-none focus:border-navy-700">
                     <option value="">Semua ETA</option>
                     <option value="1" {{ request('delayed') === '1' ? 'selected' : '' }}>Delayed Only</option>
                     <option value="0" {{ request('delayed') === '0' ? 'selected' : '' }}>On Time Only</option>
                 </select>
+
                 <div class="flex gap-2">
-                    <button type="submit" class="flex-1 bg-blue-950 text-white rounded-xl px-4 py-2 text-sm font-bold">Filter</button>
-                    <a href="{{ url('/dashboard#riwayat-pengiriman') }}" class="bg-slate-200 text-slate-700 rounded-xl px-3 py-2 text-sm font-bold">Reset</a>
+                    <button type="submit" class="flex-1 bg-navy-900 hover:bg-navy-800 text-white rounded-xl px-4 py-2 text-sm font-semibold transition">Filter</button>
+                    <a href="{{ url('/dashboard#riwayat-pengiriman') }}" class="bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl px-3.5 py-2 text-sm font-semibold">Reset</a>
                 </div>
             </form>
-
-            <div class="overflow-x-auto">
-                <table class="w-full text-left border-collapse">
-                    <thead>
-                        <tr class="bg-blue-950 text-blue-100 uppercase text-xs border-b border-blue-900">
-                            <th class="p-4 rounded-l-xl">TRACKING NUMBER</th>
-                            <th class="p-4">{{ session('locale', 'id') == 'en' ? 'ROUTE (ORIGIN → DESTINATION)' : 'RUTE (ASAL → TUJUAN)' }}</th>
-                            <th class="p-4">CARRIER</th>
-                            <th class="p-4">STATUS</th>
-                            <th class="p-4">ETA / DELAY</th>
-                            <th class="p-4 rounded-r-xl text-right">{{ session('locale', 'id') == 'en' ? 'ACTION' : 'AKSI' }}</th>
-                        </tr>
-                    </thead>
-                    <tbody class="text-sm text-slate-700 divide-y divide-blue-100">
-                        @forelse($myShipments ?? [] as $shipment)
-                            <tr class="hover:bg-blue-50/60 transition">
-                                <td class="p-4 font-mono text-xs text-blue-900 font-bold">
-                                    <a href="{{ url('/track/' . $shipment->shipment_number) }}" class="underline hover:text-blue-700">
-                                        {{ $shipment->shipment_number }}
-                                    </a>
-                                </td>
-                                <td class="p-4 font-semibold text-slate-900">
-                                    {{ $shipment->originLocation->name ?? '-' }} → {{ $shipment->destinationLocation->name ?? '-' }}
-                                </td>
-                                <td class="p-4 text-slate-600 font-medium">{{ $shipment->carrier->name ?? '-' }}</td>
-                                <td class="p-4">
-                                    <span class="bg-blue-100 text-blue-900 border border-blue-300 px-3 py-1 rounded-md text-xs font-mono font-bold shadow-sm">
-                                        {{ $shipment->status ?? 'CREATED' }}
-                                    </span>
-                                </td>
-                                <td class="p-4 text-xs text-slate-500 font-medium space-y-1">
-                                    <div>{{ $shipment->expected_arrival_date ?? '-' }}</div>
-                                    @if($shipment->is_delayed)
-                                        <span class="bg-rose-100 text-rose-900 px-2 py-0.5 rounded text-[10px] font-bold inline-block">
-                                            DELAYED (+{{ $shipment->delay_hours }}h)
-                                        </span>
-                                    @endif
-                                </td>
-                                <td class="p-4 text-right">
-                                    <a href="{{ url('/track/' . $shipment->shipment_number) }}" class="inline-block bg-blue-950 hover:bg-blue-900 text-white px-3.5 py-1.5 rounded-lg text-xs font-bold transition shadow-sm">
-                                        {{ session('locale', 'id') == 'en' ? 'Track & Map' : 'Lacak & Peta' }}
-                                    </a>
-                                </td>
-                            </tr>
-                        @empty
-                            <tr>
-                                <td colspan="6" class="p-8 text-center text-slate-400 italic">
-                                    {{ session('locale', 'id') == 'en' ? 'No shipment history found under your account.' : 'Belum ada riwayat pengiriman kargo yang terdaftar di akun Anda.' }}
-                                </td>
-                            </tr>
-                        @endforelse
-                    </tbody>
-                </table>
-            </div>
-
-            @if(method_exists($myShipments, 'links'))
-                <div>
-                    {{ $myShipments->links() }}
-                </div>
-            @endif
         </div>
 
-    </div>
-</body>
-</html>
+        <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+                <thead>
+                    <tr class="bg-navy-900 text-white text-xs uppercase tracking-wider">
+                        <th class="px-5 py-3.5 font-semibold">Tracking Number</th>
+                        <th class="px-5 py-3.5 font-semibold">{{ $locale === 'en' ? 'Route' : 'Rute (Asal → Tujuan)' }}</th>
+                        <th class="px-5 py-3.5 font-semibold">Carrier</th>
+                        <th class="px-5 py-3.5 font-semibold">Status</th>
+                        <th class="px-5 py-3.5 font-semibold">ETA</th>
+                        <th class="px-5 py-3.5 font-semibold text-right">{{ $locale === 'en' ? 'Action' : 'Aksi' }}</th>
+                    </tr>
+                </thead>
+                <tbody class="text-sm text-slate-700 divide-y divide-slate-100">
+                    @forelse($myShipments ?? [] as $shipment)
+                        @php
+                            $st = strtoupper(str_replace(' ', '_', $shipment->status ?? 'CREATED'));
+                            $pillClass = match ($st) {
+                                'DELIVERED' => 'bg-emerald-50 text-emerald-800 border-emerald-200',
+                                'IN_TRANSIT' => 'bg-navy-50 text-navy-900 border-navy-200',
+                                default => 'bg-slate-100 text-slate-700 border-slate-200',
+                            };
+                        @endphp
+                        <tr class="hover:bg-navy-50/40 transition">
+                            <td class="px-5 py-4 font-mono text-xs font-bold text-navy-900">
+                                <a href="{{ url('/track/' . $shipment->shipment_number) }}" class="hover:underline">
+                                    {{ $shipment->shipment_number }}
+                                </a>
+                            </td>
+                            <td class="px-5 py-4 font-medium text-slate-900">
+                                {{ $shipment->originLocation->name ?? '-' }}
+                                <span class="text-navy-600 mx-1">→</span>
+                                {{ $shipment->destinationLocation->name ?? '-' }}
+                            </td>
+                            <td class="px-5 py-4 text-slate-600">{{ $shipment->carrier->name ?? '-' }}</td>
+                            <td class="px-5 py-4">
+                                <span class="inline-flex px-2.5 py-1 rounded-md text-xs font-mono font-semibold border {{ $pillClass }}">
+                                    {{ $st }}
+                                </span>
+                            </td>
+                            <td class="px-5 py-4 text-xs text-slate-600 space-y-1">
+                                <div class="font-mono">{{ $shipment->expected_arrival_date ?? '-' }}</div>
+                                @if($shipment->is_delayed)
+                                    <span class="inline-flex bg-rose-50 text-rose-700 border border-rose-200 px-2 py-0.5 rounded text-[10px] font-bold">
+                                        DELAYED (+{{ $shipment->delay_hours }}h)
+                                    </span>
+                                @endif
+                            </td>
+                            <td class="px-5 py-4 text-right">
+                                <a href="{{ url('/track/' . $shipment->shipment_number) }}" class="inline-flex items-center gap-1 bg-navy-900 hover:bg-navy-800 text-white px-3.5 py-1.5 rounded-lg text-xs font-semibold transition">
+                                    <span>{{ $locale === 'en' ? 'Track & Map' : 'Lacak & Peta' }}</span>
+                                    <span>→</span>
+                                </a>
+                            </td>
+                        </tr>
+                    @empty
+                        <tr>
+                            <td colspan="6" class="px-5 py-10 text-center text-slate-400 text-sm">
+                                {{ $locale === 'en' ? 'No shipments found matching your criteria.' : 'Tidak ada riwayat pengiriman yang sesuai filter.' }}
+                            </td>
+                        </tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </div>
+
+        @if(method_exists($myShipments, 'links'))
+            <div class="px-6 py-4 border-t border-slate-100 bg-slate-50/60">
+                {{ $myShipments->links() }}
+            </div>
+        @endif
+    </section>
+@endsection
