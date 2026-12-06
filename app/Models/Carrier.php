@@ -3,15 +3,17 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Carrier extends Model
 {
-    protected $guarded = ['id'];
+    protected $fillable = [
+        'name',
+        'code',
+        'contact_number',
+    ];
 
-    /**
-     * Relasi ke tabel shipments (Satu carrier memiliki banyak shipments)
-     */
-    public function shipments()
+    public function shipments(): HasMany
     {
         return $this->hasMany(Shipment::class);
     }

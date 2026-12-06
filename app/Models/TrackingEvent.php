@@ -3,23 +3,41 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class TrackingEvent extends Model
 {
-    protected $guarded = ['id'];
+    protected $fillable = [
+        'shipment_id',
+        'status',
+        'location_description',
+        'latitude',
+        'longitude',
+        'description',
+        'occurred_at',
+        'is_exception',
+        'created_by',
+    ];
 
     /**
-     * Relasi ke tabel shipments (Event ini milik pengiriman yang mana)
+     * @return array<string, string>
      */
-    public function shipment()
+    protected function casts(): array
+    {
+        return [
+            'latitude' => 'float',
+            'longitude' => 'float',
+            'occurred_at' => 'datetime',
+            'is_exception' => 'boolean',
+        ];
+    }
+
+    public function shipment(): BelongsTo
     {
         return $this->belongsTo(Shipment::class);
     }
 
-    /**
-     * Relasi ke tabel users (Operator yang mencatat event tracking ini)
-     */
-    public function creator()
+    public function creator(): BelongsTo
     {
         return $this->belongsTo(User::class, 'created_by');
     }

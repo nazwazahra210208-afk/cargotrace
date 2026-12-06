@@ -3,23 +3,35 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Location extends Model
 {
-    protected $guarded = ['id'];
+    protected $fillable = [
+        'name',
+        'city',
+        'country',
+        'latitude',
+        'longitude',
+    ];
 
     /**
-     * Relasi ke tabel shipments di mana lokasi ini menjadi titik asal (origin)
+     * @return array<string, string>
      */
-    public function originShipments()
+    protected function casts(): array
+    {
+        return [
+            'latitude' => 'float',
+            'longitude' => 'float',
+        ];
+    }
+
+    public function originShipments(): HasMany
     {
         return $this->hasMany(Shipment::class, 'origin_location_id');
     }
 
-    /**
-     * Relasi ke tabel shipments di mana lokasi ini menjadi titik tujuan (destination)
-     */
-    public function destinationShipments()
+    public function destinationShipments(): HasMany
     {
         return $this->hasMany(Shipment::class, 'destination_location_id');
     }

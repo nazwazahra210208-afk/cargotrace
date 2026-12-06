@@ -35,4 +35,14 @@ return [
         ],
     ],
 
+    'weather' => [
+        'key' => env('WEATHER_API_KEY'),
+        'openweather_url' => env('OPENWEATHER_API_URL', 'https://api.openweathermap.org/data/2.5/weather'),
+        'openmeteo_url' => env('OPENMETEO_API_URL', 'https://api.open-meteo.com/v1/forecast'),
+    ],
+
+    'geocoding' => [
+        'url' => env('GEOCODING_API_URL', 'https://nominatim.openstreetmap.org/search'),
+    ],
+
 ];
