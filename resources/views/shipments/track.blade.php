@@ -5,17 +5,16 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{{ session('locale', 'id') == 'en' ? 'Shipment Tracking - CargoTrace' : 'Pelacakan Pengiriman - CargoTrace' }}</title>
     <script src="https://cdn.tailwindcss.com"></script>
-    <!-- Leaflet.js CSS & JS untuk Peta Dunia Interaktif -->
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
     <style>
         .light-glass {
-            background: rgba(255, 255, 255, 0.90);
+            background: rgba(255, 255, 255, 0.92);
             backdrop-filter: blur(16px);
             border: 1px solid rgba(191, 219, 254, 0.6);
         }
         #route-map {
-            height: 360px;
+            height: 380px;
             width: 100%;
             z-index: 1;
         }
@@ -58,7 +57,6 @@
         </div>
     </nav>
 
-    <!-- Main Container -->
     <div class="container mx-auto p-6 space-y-8 relative z-10">
 
         @if(session('success'))
@@ -76,9 +74,9 @@
         @endif
 
         @php
-            $statusRaw = strtoupper(str_replace(' ', '_', $shipment->status ?? ''));
-            $isDelivered = str_contains($statusRaw, 'DELIVERED');
-            $isInTransit = str_contains($statusRaw, 'TRANSIT');
+            $statusRaw = strtoupper(str_replace(' ', '_', $shipment->status ?? 'CREATED'));
+            $isDelivered = $statusRaw === 'DELIVERED';
+            $isInTransit = $statusRaw === 'IN_TRANSIT';
             $badgeClass = match (true) {
                 $isDelivered => 'bg-emerald-100 text-emerald-900 border-emerald-300',
                 $isInTransit => 'bg-blue-100 text-blue-900 border-blue-300',
@@ -89,61 +87,88 @@
             $delayHours = (int) ($delayInfo['delay_hours'] ?? 0);
             $delaySeverity = $delayInfo['severity'] ?? 'ON_TIME';
             $delayReason = $delayInfo['reason'] ?? '-';
+            $lifecycleSteps = config('cargotrace.statuses', ['CREATED', 'BOOKED', 'PICKED_UP', 'IN_TRANSIT', 'DELIVERED']);
+            $currentStepIndex = array_search($statusRaw, $lifecycleSteps, true);
+            $currentStepIndex = $currentStepIndex === false ? 0 : $currentStepIndex;
         @endphp
 
         <!-- Header Ringkasan Pengiriman -->
-        <div class="light-glass rounded-2xl p-8 shadow-lg border-l-8 border-blue-900 flex flex-col lg:flex-row justify-between items-start lg:items-center gap-6">
-            <div>
-                <div class="flex flex-wrap items-center gap-3 mb-2">
-                    <span class="text-xs font-mono font-bold uppercase tracking-wider bg-blue-950 text-blue-100 px-3 py-1 rounded-lg">
-                        {{ $shipment->shipment_number }}
-                    </span>
-                    <span class="text-xs font-bold uppercase tracking-wider px-3 py-1 rounded-full border {{ $badgeClass }}">
-                        {{ $shipment->status }}
-                    </span>
-                    @if($isDelayed)
-                        <span class="text-xs font-extrabold uppercase tracking-wider px-3 py-1 rounded-full border bg-rose-100 text-rose-900 border-rose-300">
-                            ⏰ DELAYED (+{{ $delayHours }}H • {{ $delaySeverity }})
+        <div class="light-glass rounded-2xl p-8 shadow-lg border-l-8 border-blue-900 space-y-6">
+            <div class="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-6">
+                <div>
+                    <div class="flex flex-wrap items-center gap-3 mb-2">
+                        <span class="text-xs font-mono font-bold uppercase tracking-wider bg-blue-950 text-blue-100 px-3 py-1 rounded-lg">
+                            {{ $shipment->shipment_number }}
                         </span>
-                    @else
-                        <span class="text-xs font-extrabold uppercase tracking-wider px-3 py-1 rounded-full border bg-emerald-100 text-emerald-900 border-emerald-300">
-                            ✓ ON SCHEDULE
+                        <span class="text-xs font-bold uppercase tracking-wider px-3 py-1 rounded-full border {{ $badgeClass }}">
+                            {{ $statusRaw }}
                         </span>
-                    @endif
+                        @if($isDelayed)
+                            <span class="text-xs font-extrabold uppercase tracking-wider px-3 py-1 rounded-full border bg-rose-100 text-rose-900 border-rose-300">
+                                ⏰ DELAYED (+{{ $delayHours }}H • {{ $delaySeverity }})
+                            </span>
+                        @else
+                            <span class="text-xs font-extrabold uppercase tracking-wider px-3 py-1 rounded-full border bg-emerald-100 text-emerald-900 border-emerald-300">
+                                ✓ ON SCHEDULE
+                            </span>
+                        @endif
+                    </div>
+
+                    <h2 class="text-2xl md:text-3xl font-black text-blue-950">
+                        {{ $shipment->originLocation->name ?? '-' }}
+                        <span class="text-blue-600 mx-2">→</span>
+                        {{ $shipment->destinationLocation->name ?? '-' }}
+                    </h2>
+
+                    <p class="text-slate-600 text-sm md:text-base font-medium mt-1">
+                        {{ session('locale', 'id') == 'en' ? 'Carrier:' : 'Armada / Carrier:' }}
+                        <strong class="text-blue-950">{{ $shipment->carrier->name ?? '-' }}</strong>
+                        @if(!empty($shipment->carrier->code))
+                            <span class="text-xs font-mono text-slate-500">({{ $shipment->carrier->code }})</span>
+                        @endif
+                        <span class="mx-2 text-slate-300">|</span>
+                        {{ session('locale', 'id') == 'en' ? 'Current Location:' : 'Lokasi Terkini:' }}
+                        <strong class="text-blue-900">{{ $currentLocation ?? '-' }}</strong>
+                    </p>
                 </div>
 
-                <h2 class="text-2xl md:text-3xl font-black text-blue-950">
-                    {{ $shipment->originLocation->name ?? '-' }}
-                    <span class="text-blue-600 mx-2">→</span>
-                    {{ $shipment->destinationLocation->name ?? '-' }}
-                </h2>
-
-                <p class="text-slate-600 text-sm md:text-base font-medium mt-1">
-                    {{ session('locale', 'id') == 'en' ? 'Carrier:' : 'Armada / Carrier:' }}
-                    <strong class="text-blue-950">{{ $shipment->carrier->name ?? '-' }}</strong>
-                    @if(!empty($shipment->carrier->code))
-                        <span class="text-xs font-mono text-slate-500">({{ $shipment->carrier->code }})</span>
+                <div class="bg-white/90 border border-blue-200 rounded-2xl p-4 min-w-[260px] shadow-sm space-y-1.5 text-sm">
+                    <div class="flex justify-between gap-4">
+                        <span class="text-slate-500 font-medium">{{ session('locale', 'id') == 'en' ? 'Departure:' : 'Keberangkatan:' }}</span>
+                        <span class="font-bold text-blue-950">{{ $shipment->expected_departure_date ?? '-' }}</span>
+                    </div>
+                    <div class="flex justify-between gap-4">
+                        <span class="text-slate-500 font-medium">Expected ETA:</span>
+                        <span class="font-bold text-blue-950">{{ $shipment->expected_arrival_date ?? '-' }}</span>
+                    </div>
+                    @if($shipment->estimated_arrival_at)
+                        <div class="flex justify-between gap-4">
+                            <span class="text-slate-500 font-medium">Revised ETA:</span>
+                            <span class="font-bold text-amber-800">{{ $shipment->estimated_arrival_at->format('Y-m-d H:i') }}</span>
+                        </div>
                     @endif
-                </p>
+                    <div class="flex justify-between gap-4">
+                        <span class="text-slate-500 font-medium">{{ session('locale', 'id') == 'en' ? 'Cargo:' : 'Muatan:' }}</span>
+                        <span class="font-bold text-blue-950 text-right">{{ $shipment->cargo_type ?? '-' }}</span>
+                    </div>
+                </div>
             </div>
 
-            <div class="bg-white/90 border border-blue-200 rounded-2xl p-4 min-w-[240px] shadow-sm space-y-1.5 text-sm">
-                <div class="flex justify-between gap-4">
-                    <span class="text-slate-500 font-medium">{{ session('locale', 'id') == 'en' ? 'Departure:' : 'Keberangkatan:' }}</span>
-                    <span class="font-bold text-blue-950">{{ $shipment->expected_departure_date ?? '-' }}</span>
-                </div>
-                <div class="flex justify-between gap-4">
-                    <span class="text-slate-500 font-medium">ETA:</span>
-                    <span class="font-bold text-blue-950">{{ $shipment->expected_arrival_date ?? '-' }}</span>
-                </div>
-                <div class="flex justify-between gap-4">
-                    <span class="text-slate-500 font-medium">{{ session('locale', 'id') == 'en' ? 'Cargo:' : 'Muatan:' }}</span>
-                    <span class="font-bold text-blue-950 text-right">{{ $shipment->cargo_type ?? '-' }}</span>
-                </div>
+            <!-- 5-Stage Lifecycle Stepper -->
+            <div class="grid grid-cols-5 gap-2 pt-2 border-t border-blue-100">
+                @foreach($lifecycleSteps as $idx => $step)
+                    @php $reached = $idx <= $currentStepIndex; @endphp
+                    <div class="text-center">
+                        <div class="h-2 rounded-full {{ $reached ? 'bg-blue-900' : 'bg-slate-200' }}"></div>
+                        <p class="mt-1.5 text-[11px] font-mono font-bold {{ $reached ? 'text-blue-950' : 'text-slate-400' }}">
+                            {{ $step }}
+                        </p>
+                    </div>
+                @endforeach
             </div>
         </div>
 
-        <!-- Banner Analisis ETA & Delay Detection (Business Rule Deterministik) -->
+        <!-- Banner Analisis ETA & Delay Detection -->
         <div class="light-glass rounded-2xl p-5 shadow-md border {{ $isDelayed ? 'border-rose-300 bg-rose-50/70' : 'border-emerald-300 bg-emerald-50/60' }} flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div class="space-y-1">
                 <div class="flex flex-wrap items-center gap-2">
@@ -160,21 +185,21 @@
                 </p>
             </div>
             <div class="text-xs font-mono text-slate-600 bg-white/80 border border-slate-200 px-3.5 py-2 rounded-xl">
-                Rule: 0–6h LOW • >6–24h MEDIUM • >24h HIGH
+                Rule: 0–{{ $delayInfo['thresholds']['low_max_hours'] ?? 6 }}h LOW • &gt;{{ $delayInfo['thresholds']['low_max_hours'] ?? 6 }}–{{ $delayInfo['thresholds']['medium_max_hours'] ?? 24 }}h MEDIUM • &gt;{{ $delayInfo['thresholds']['medium_max_hours'] ?? 24 }}h HIGH
             </div>
         </div>
 
-        <!-- Panel Operasional Khusus Logistics Operator -->
-        @if(auth()->check() && auth()->user()->role === 'operator')
+        <!-- Panel Operasional Khusus Logistics Operator & Administrator -->
+        @if(auth()->check() && in_array(auth()->user()->role, ['operator', 'admin'], true))
             <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                <!-- Form Update Status Pengiriman (Dengan Penguncian Status Terminal Delivered) -->
+                <!-- Form Update Status Pengiriman -->
                 <div class="light-glass rounded-2xl p-6 shadow-md border border-blue-300 space-y-4">
                     <h3 class="text-base font-extrabold text-blue-950 flex items-center space-x-2">
                         <span>🔄</span>
                         <span>{{ session('locale', 'id') == 'en' ? 'Update Shipment Status' : 'Perbarui Status Pengiriman' }}</span>
                     </h3>
 
-                    @if($isDelivered)
+                    @if($isDelivered || empty($allowedNextStatuses))
                         <div class="bg-emerald-50 border border-emerald-300 rounded-xl p-4 space-y-1.5">
                             <p class="text-xs font-extrabold uppercase text-emerald-900 flex items-center gap-1.5">
                                 <span>🔒</span>
@@ -189,15 +214,16 @@
                     @else
                         <form action="{{ route('operator.shipments.status', $shipment->id) }}" method="POST" class="space-y-3">
                             @csrf
+                            <p class="text-xs text-slate-600">
+                                Status saat ini: <strong class="font-mono text-blue-950">{{ $statusRaw }}</strong>
+                            </p>
                             <select name="status" class="w-full rounded-xl border border-blue-200 bg-white px-3.5 py-2.5 text-sm font-bold text-blue-950 focus:outline-none focus:ring-2 focus:ring-blue-900">
-                                @if(!$isInTransit)
-                                    <option value="Created" {{ $shipment->status == 'Created' ? 'selected' : '' }}>Created</option>
-                                @endif
-                                <option value="In Transit" {{ $shipment->status == 'In Transit' ? 'selected' : '' }}>In Transit</option>
-                                <option value="Delivered" {{ $shipment->status == 'Delivered' ? 'selected' : '' }}>Delivered</option>
+                                @foreach($allowedNextStatuses as $nextStatus)
+                                    <option value="{{ $nextStatus }}">{{ $nextStatus }}</option>
+                                @endforeach
                             </select>
                             <button type="submit" class="w-full bg-blue-950 hover:bg-blue-900 text-white py-2.5 rounded-xl text-sm font-bold shadow transition">
-                                {{ session('locale', 'id') == 'en' ? 'Save Status' : 'Simpan Status' }}
+                                {{ session('locale', 'id') == 'en' ? 'Advance Status' : 'Simpan Transisi Status' }}
                             </button>
                         </form>
                     @endif
@@ -211,13 +237,31 @@
                     </h3>
                     <form action="{{ route('operator.shipments.events', $shipment->id) }}" method="POST" class="grid grid-cols-1 md:grid-cols-2 gap-3">
                         @csrf
-                        <input type="text" name="title" required placeholder="{{ session('locale', 'id') == 'en' ? 'Event title (e.g. Departed Origin Port)' : 'Judul aktivitas (mis. Kapal Berangkat dari Pelabuhan)' }}"
+                        <input type="text" name="title" required placeholder="{{ session('locale', 'id') == 'en' ? 'Event status/title (e.g. Vessel Departed or IN_TRANSIT)' : 'Status / judul event (mis. Vessel Departed / IN_TRANSIT)' }}"
                             class="rounded-xl border border-blue-200 bg-white px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-900">
 
-                        <input type="text" name="location_name" placeholder="{{ session('locale', 'id') == 'en' ? 'Port / Location (optional)' : 'Lokasi / Pelabuhan (opsional)' }}"
+                        <input type="text" name="location_name" placeholder="{{ session('locale', 'id') == 'en' ? 'Port / Location name' : 'Nama Lokasi / Pelabuhan' }}"
                             class="rounded-xl border border-blue-200 bg-white px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-900">
 
-                        <input type="text" name="description" placeholder="{{ session('locale', 'id') == 'en' ? 'Additional notes (optional)' : 'Keterangan tambahan (opsional)' }}"
+                        <input type="number" step="0.000001" name="latitude" placeholder="Latitude (opsional, mis. 1.29027)"
+                            class="rounded-xl border border-blue-200 bg-white px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-900">
+
+                        <input type="number" step="0.000001" name="longitude" placeholder="Longitude (opsional, mis. 103.85195)"
+                            class="rounded-xl border border-blue-200 bg-white px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-900">
+
+                        <div>
+                            <label class="block text-[11px] font-bold text-slate-500 mb-1">Waktu Kejadian (Occurred At)</label>
+                            <input type="datetime-local" name="occurred_at"
+                                class="w-full rounded-xl border border-blue-200 bg-white px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-900">
+                        </div>
+
+                        <div>
+                            <label class="block text-[11px] font-bold text-slate-500 mb-1">Revisi ETA (Opsional)</label>
+                            <input type="datetime-local" name="estimated_arrival_at"
+                                class="w-full rounded-xl border border-blue-200 bg-white px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-900">
+                        </div>
+
+                        <input type="text" name="description" placeholder="{{ session('locale', 'id') == 'en' ? 'Detailed checkpoint notes...' : 'Keterangan detail pergerakan...' }}"
                             class="md:col-span-2 rounded-xl border border-blue-200 bg-white px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-900">
 
                         <div class="md:col-span-2 flex justify-end">
@@ -228,22 +272,24 @@
                     </form>
                 </div>
 
-                <!-- Form Catat Kendala / Exception oleh Operator -->
+                <!-- Form Catat Kendala / Exception -->
                 <div class="lg:col-span-3 light-glass rounded-2xl p-6 shadow-md border border-amber-300 space-y-4">
                     <h3 class="text-base font-extrabold text-amber-950 flex items-center space-x-2">
                         <span>⚠️</span>
                         <span>{{ session('locale', 'id') == 'en' ? 'Report Operational Exception' : 'Catat Kendala Operasional (Exception)' }}</span>
                     </h3>
-                    <form action="{{ url('/shipments/' . $shipment->id . '/exceptions') }}" method="POST" class="grid grid-cols-1 md:grid-cols-3 gap-3">
+                    <form action="{{ route('operator.shipments.exceptions', $shipment->id) }}" method="POST" class="grid grid-cols-1 md:grid-cols-3 gap-3">
                         @csrf
-                        <input type="text" name="exception_type" required placeholder="{{ session('locale', 'id') == 'en' ? 'Exception type (e.g. WEATHER_DELAY / CUSTOMS_HOLD)' : 'Jenis kendala (mis. WEATHER_DELAY / CUSTOMS_HOLD)' }}"
-                            class="rounded-xl border border-amber-200 bg-white px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-amber-600">
+                        <select name="exception_type" required class="rounded-xl border border-amber-200 bg-white px-3.5 py-2.5 text-sm font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-amber-600">
+                            @foreach(config('cargotrace.exception_types', ['CUSTOMS_HOLD', 'WEATHER_DELAY', 'PORT_CONGESTION', 'DAMAGED', 'MISROUTED', 'DOCUMENTATION_ISSUE']) as $excType)
+                                <option value="{{ $excType }}">{{ $excType }}</option>
+                            @endforeach
+                        </select>
 
                         <select name="severity" required class="rounded-xl border border-amber-200 bg-white px-3.5 py-2.5 text-sm font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-amber-600">
-                            <option value="LOW">LOW</option>
-                            <option value="MEDIUM" selected>MEDIUM</option>
-                            <option value="HIGH">HIGH</option>
-                            <option value="CRITICAL">CRITICAL</option>
+                            @foreach(config('cargotrace.exception_severities', ['LOW', 'MEDIUM', 'HIGH']) as $sev)
+                                <option value="{{ $sev }}" {{ $sev === 'MEDIUM' ? 'selected' : '' }}>{{ $sev }}</option>
+                            @endforeach
                         </select>
 
                         <button type="submit" class="bg-amber-600 hover:bg-amber-700 text-white px-5 py-2.5 rounded-xl text-sm font-bold shadow transition">
@@ -257,17 +303,15 @@
             </div>
         @endif
 
-        <!-- Detail Kargo & Prakiraan Cuaca Pelabuhan Tujuan -->
+        <!-- Detail Kargo, Items & Prakiraan Cuaca Pelabuhan Tujuan -->
         <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-
-            <!-- Spesifikasi Kargo & Rute -->
-            <div class="lg:col-span-2 light-glass rounded-2xl p-6 shadow-md border border-blue-200 space-y-4">
+            <div class="lg:col-span-2 light-glass rounded-2xl p-6 shadow-md border border-blue-200 space-y-5">
                 <h3 class="text-lg font-extrabold text-blue-950 flex items-center space-x-2">
                     <span>📦</span>
-                    <span>{{ session('locale', 'id') == 'en' ? 'Shipment & Route Specifications' : 'Spesifikasi Pengiriman & Rute' }}</span>
+                    <span>{{ session('locale', 'id') == 'en' ? 'Shipment & Cargo Specifications' : 'Spesifikasi Pengiriman & Detail Barang' }}</span>
                 </h3>
 
-                <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 pt-2">
+                <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
                     <div class="bg-blue-50/80 border border-blue-100 rounded-xl p-4">
                         <p class="text-[11px] uppercase font-bold text-blue-800">{{ session('locale', 'id') == 'en' ? 'Origin' : 'Pelabuhan Asal' }}</p>
                         <p class="text-sm font-extrabold text-blue-950 mt-1">{{ $shipment->originLocation->name ?? '-' }}</p>
@@ -290,6 +334,38 @@
                         <p class="text-lg font-black text-blue-950 mt-1">{{ number_format((float) ($shipment->volume ?? 0), 2) }} <span class="text-xs font-semibold">m³</span></p>
                     </div>
                 </div>
+
+                @if($shipment->items && $shipment->items->count() > 0)
+                    <div class="border-t border-blue-100 pt-4">
+                        <h4 class="text-xs font-extrabold uppercase tracking-wider text-blue-900 mb-2">
+                            {{ session('locale', 'id') == 'en' ? 'Shipment Items Manifest' : 'Daftar Item Barang (Shipment Items)' }}
+                        </h4>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left text-xs border-collapse">
+                                <thead>
+                                    <tr class="bg-blue-50 text-blue-900 uppercase">
+                                        <th class="p-2.5 rounded-l-lg">Item</th>
+                                        <th class="p-2.5">SKU</th>
+                                        <th class="p-2.5">Qty</th>
+                                        <th class="p-2.5">Weight</th>
+                                        <th class="p-2.5 rounded-r-lg">Notes</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-blue-50">
+                                    @foreach($shipment->items as $item)
+                                        <tr>
+                                            <td class="p-2.5 font-bold text-slate-900">{{ $item->item_name }}</td>
+                                            <td class="p-2.5 font-mono text-slate-500">{{ $item->sku ?? '-' }}</td>
+                                            <td class="p-2.5 font-semibold">{{ $item->quantity }}</td>
+                                            <td class="p-2.5">{{ $item->weight ? number_format((float) $item->weight, 2).' kg' : '-' }}</td>
+                                            <td class="p-2.5 text-slate-500">{{ $item->description ?? '-' }}</td>
+                                        </tr>
+                                    @endforeach
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                @endif
             </div>
 
             <!-- Prakiraan Cuaca Pelabuhan Tujuan -->
@@ -308,35 +384,23 @@
                 </div>
 
                 @if(!empty($weather) && is_array($weather))
-                    @php
-                        $rawTemp = (string) ($weather['temperature'] ?? $weather['temp'] ?? '-');
-                        $cleanTemp = str_contains($rawTemp, '°') ? $rawTemp : ($rawTemp !== '-' ? $rawTemp . '°C' : '-');
-                    @endphp
                     <div class="mt-4 bg-blue-50/90 border border-blue-200 rounded-xl p-4 space-y-2">
                         <div class="flex items-baseline justify-between gap-2">
-                            <span class="text-3xl font-black text-blue-950">
-                                {{ $cleanTemp }}
-                            </span>
+                            <span class="text-3xl font-black text-blue-950">{{ $weather['temp'] ?? '-' }}</span>
                             <span class="text-xs font-bold uppercase px-2.5 py-1 rounded-full bg-blue-900 text-white">
-                                {{ $weather['condition'] ?? $weather['description'] ?? $weather['weather'] ?? 'Clear' }}
+                                {{ $weather['condition'] ?? 'Unavailable' }}
                             </span>
                         </div>
-                        @if(isset($weather['wind_speed']))
+                        <p class="text-xs text-slate-600">{{ $weather['description'] ?? '' }}</p>
+                        @if(!empty($weather['wind_speed']))
                             <p class="text-xs text-slate-600 font-medium">
                                 {{ session('locale', 'id') == 'en' ? 'Wind Speed:' : 'Kecepatan Angin:' }}
                                 <strong class="text-blue-950">{{ $weather['wind_speed'] }} km/h</strong>
                             </p>
                         @endif
-                        @if(isset($weather['humidity']))
-                            <p class="text-xs text-slate-600 font-medium">
-                                {{ session('locale', 'id') == 'en' ? 'Humidity:' : 'Kelembapan:' }}
-                                <strong class="text-blue-950">{{ $weather['humidity'] }}%</strong>
-                            </p>
-                        @endif
-                    </div>
-                @else
-                    <div class="mt-4 bg-slate-50 border border-slate-200 rounded-xl p-4 text-sm text-slate-500">
-                        {{ session('locale', 'id') == 'en' ? 'Weather data is currently unavailable for this destination.' : 'Data cuaca belum tersedia untuk pelabuhan tujuan ini.' }}
+                        <p class="text-[10px] text-slate-400 pt-1 border-t border-blue-100">
+                            Source: {{ $weather['source'] ?? 'Weather API' }} • Informational only (not used as delay prediction proof).
+                        </p>
                     </div>
                 @endif
             </div>
@@ -347,11 +411,13 @@
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <h3 class="text-lg font-extrabold text-blue-950 flex items-center space-x-2">
                     <span>🗺️</span>
-                    <span>{{ session('locale', 'id') == 'en' ? 'Global Maritime Route Map' : 'Peta Dunia Rute Pengiriman Maritim' }}</span>
+                    <span>{{ session('locale', 'id') == 'en' ? 'Global Maritime Route & Tracking Points Map' : 'Peta Rute & Titik Tracking Pengiriman' }}</span>
                 </h3>
-                <div class="flex items-center space-x-4 text-xs font-bold text-slate-600">
-                    <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-emerald-600 inline-block"></span> {{ session('locale', 'id') == 'en' ? 'Origin Port' : 'Pelabuhan Asal' }}</span>
-                    <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-rose-600 inline-block"></span> {{ session('locale', 'id') == 'en' ? 'Destination Port' : 'Pelabuhan Tujuan' }}</span>
+                <div class="flex flex-wrap items-center gap-4 text-xs font-bold text-slate-600">
+                    <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-emerald-600 inline-block"></span> Origin</span>
+                    <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-blue-700 inline-block"></span> Tracking Point</span>
+                    <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-amber-500 inline-block"></span> Exception</span>
+                    <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-rose-600 inline-block"></span> Destination</span>
                 </div>
             </div>
 
@@ -360,7 +426,6 @@
 
         <!-- Linimasa Tracking Events & Kendala (Exceptions) -->
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-
             <!-- Tracking Events Timeline -->
             <div class="light-glass rounded-2xl p-6 shadow-md border border-blue-200">
                 <h3 class="text-lg font-extrabold text-blue-950 mb-5 flex items-center space-x-2">
@@ -372,30 +437,38 @@
                     <div class="space-y-4 border-l-2 border-blue-300 ml-2.5 pl-5">
                         @foreach($shipment->trackingEvents as $event)
                             @php
-                                $eventTitle = $event->title ?? $event->status ?? $event->event_name ?? (session('locale', 'id') == 'en' ? 'Shipment Update' : 'Pembaruan Pengiriman');
-                                $eventDesc = $event->description ?? $event->notes ?? $event->remarks ?? '';
-                                $eventLoc = $event->location_name ?? $event->location ?? '';
-                                $eventTime = $event->event_time ?? $event->occurred_at ?? $event->created_at;
+                                $isExcEvent = (bool) ($event->is_exception ?? false) || str_starts_with(strtoupper((string) $event->status), 'EXCEPTION:');
+                                $eventTime = $event->occurred_at ?? $event->created_at;
                             @endphp
-                            <div class="relative bg-white/90 border border-blue-100 rounded-xl p-4 shadow-sm">
-                                <span class="w-3.5 h-3.5 bg-blue-900 border-2 border-white rounded-full absolute -left-[27px] top-5 shadow"></span>
+                            <div class="relative rounded-xl p-4 shadow-sm border {{ $isExcEvent ? 'bg-amber-50/90 border-amber-300' : 'bg-white/90 border-blue-100' }}">
+                                <span class="w-3.5 h-3.5 {{ $isExcEvent ? 'bg-amber-600' : 'bg-blue-900' }} border-2 border-white rounded-full absolute -left-[27px] top-5 shadow"></span>
                                 <div class="flex flex-wrap justify-between items-start gap-2">
-                                    <h4 class="font-extrabold text-blue-950 text-sm">{{ $eventTitle }}</h4>
+                                    <div class="flex items-center gap-2">
+                                        <span class="text-[10px] font-mono font-bold px-2 py-0.5 rounded {{ $isExcEvent ? 'bg-amber-200 text-amber-950' : 'bg-blue-100 text-blue-900' }}">
+                                            {{ $isExcEvent ? 'EXCEPTION' : 'NORMAL' }}
+                                        </span>
+                                        <h4 class="font-extrabold {{ $isExcEvent ? 'text-amber-950' : 'text-blue-950' }} text-sm">{{ $event->status }}</h4>
+                                    </div>
                                     @if(!empty($eventTime))
                                         <span class="text-xs font-mono text-slate-500">
                                             {{ is_object($eventTime) ? $eventTime->format('d M Y H:i') : $eventTime }}
                                         </span>
                                     @endif
                                 </div>
-                                @if(!empty($eventLoc))
-                                    <p class="text-xs font-semibold text-blue-800 mt-1">📍 {{ $eventLoc }}</p>
+                                @if(!empty($event->location_description))
+                                    <p class="text-xs font-semibold text-blue-800 mt-1">
+                                        📍 {{ $event->location_description }}
+                                        @if($event->latitude !== null && $event->longitude !== null)
+                                            <span class="font-mono text-slate-400">({{ $event->latitude }}, {{ $event->longitude }})</span>
+                                        @endif
+                                    </p>
                                 @endif
-                                @if(!empty($eventDesc))
-                                    <p class="text-sm text-slate-600 mt-1.5">{{ $eventDesc }}</p>
+                                @if(!empty($event->description))
+                                    <p class="text-sm text-slate-600 mt-1.5">{{ $event->description }}</p>
                                 @endif
                                 @if(!empty($event->creator->name))
                                     <p class="text-[11px] text-slate-400 mt-2">
-                                        {{ session('locale', 'id') == 'en' ? 'Updated by:' : 'Dicatat oleh:' }} {{ $event->creator->name }}
+                                        {{ session('locale', 'id') == 'en' ? 'Recorded by:' : 'Dicatat oleh:' }} {{ $event->creator->name }}
                                     </p>
                                 @endif
                             </div>
@@ -419,31 +492,53 @@
                     <div class="space-y-4">
                         @foreach($shipment->exceptions as $exc)
                             @php
-                                $excTitle = $exc->exception_type ?? $exc->title ?? $exc->reason ?? (session('locale', 'id') == 'en' ? 'Operational Issue' : 'Kendala Pengiriman');
-                                $excDesc = $exc->description ?? $exc->notes ?? $exc->details ?? '';
-                                $isResolved = !empty($exc->resolved) || !empty($exc->resolved_at) || (($exc->status ?? '') === 'resolved');
+                                $excStatus = strtoupper((string) ($exc->status ?? 'OPEN'));
+                                $statusBadge = match ($excStatus) {
+                                    'RESOLVED' => 'bg-emerald-100 text-emerald-900',
+                                    'INVESTIGATING' => 'bg-blue-100 text-blue-900',
+                                    default => 'bg-rose-100 text-rose-900',
+                                };
                             @endphp
-                            <div class="bg-amber-50/80 border border-amber-200 rounded-xl p-4 space-y-1.5">
+                            <div class="bg-amber-50/80 border border-amber-200 rounded-xl p-4 space-y-2">
                                 <div class="flex flex-wrap justify-between items-center gap-2">
                                     <h4 class="font-extrabold text-amber-950 text-sm">
-                                        {{ $excTitle }}
-                                        @if(!empty($exc->severity))
-                                            <span class="ml-1 text-[10px] font-mono bg-white border border-amber-300 text-amber-900 px-2 py-0.5 rounded">{{ $exc->severity }}</span>
-                                        @endif
+                                        {{ $exc->exception_type }}
+                                        <span class="ml-1 text-[10px] font-mono bg-white border border-amber-300 text-amber-900 px-2 py-0.5 rounded">{{ $exc->severity }}</span>
                                     </h4>
-                                    <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full {{ $isResolved ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-200 text-amber-950' }}">
-                                        {{ $isResolved
-                                            ? (session('locale', 'id') == 'en' ? 'Resolved' : 'Selesai Ditangani')
-                                            : (session('locale', 'id') == 'en' ? 'Active' : 'Dalam Penanganan') }}
+                                    <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full {{ $statusBadge }}">
+                                        {{ $excStatus }}
                                     </span>
                                 </div>
-                                @if(!empty($excDesc))
-                                    <p class="text-sm text-slate-700">{{ $excDesc }}</p>
+                                @if(!empty($exc->description))
+                                    <p class="text-sm text-slate-700">{{ $exc->description }}</p>
                                 @endif
-                                @if(!empty($exc->created_at))
-                                    <p class="text-xs font-mono text-slate-500">
-                                        {{ is_object($exc->created_at) ? $exc->created_at->format('d M Y H:i') : $exc->created_at }}
+                                @if(!empty($exc->resolution_notes))
+                                    <p class="text-xs text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-lg p-2">
+                                        <strong>Resolution:</strong> {{ $exc->resolution_notes }}
                                     </p>
+                                @endif
+                                <div class="text-[11px] font-mono text-slate-500 flex flex-wrap gap-3">
+                                    <span>Detected: {{ $exc->detected_at ? $exc->detected_at->format('d M Y H:i') : ($exc->created_at?->format('d M Y H:i') ?? '-') }}</span>
+                                    @if($exc->resolved_at)
+                                        <span>Resolved: {{ $exc->resolved_at->format('d M Y H:i') }}</span>
+                                    @endif
+                                </div>
+
+                                @if(auth()->check() && in_array(auth()->user()->role, ['operator', 'admin'], true) && $excStatus !== 'RESOLVED')
+                                    <form action="{{ route('exceptions.status', $exc->id) }}" method="POST" class="pt-2 border-t border-amber-200 flex flex-wrap gap-2 items-center">
+                                        @csrf
+                                        @method('PATCH')
+                                        <select name="status" class="rounded-lg border border-amber-300 bg-white px-2.5 py-1.5 text-xs font-bold">
+                                            @if($excStatus === 'OPEN')
+                                                <option value="INVESTIGATING">INVESTIGATING</option>
+                                            @endif
+                                            <option value="RESOLVED">RESOLVED</option>
+                                        </select>
+                                        <input type="text" name="resolution_notes" placeholder="Catatan penanganan..." class="flex-1 min-w-[140px] rounded-lg border border-amber-300 bg-white px-2.5 py-1.5 text-xs">
+                                        <button type="submit" class="bg-blue-950 hover:bg-blue-900 text-white px-3 py-1.5 rounded-lg text-xs font-bold">
+                                            Update
+                                        </button>
+                                    </form>
                                 @endif
                             </div>
                         @endforeach
@@ -454,10 +549,23 @@
                     </div>
                 @endif
             </div>
-
         </div>
 
     </div>
+
+    @php
+        $mapPoints = $shipment->trackingEvents
+            ->filter(fn ($ev) => $ev->latitude !== null && $ev->longitude !== null)
+            ->map(fn ($ev) => [
+                'lat' => (float) $ev->latitude,
+                'lng' => (float) $ev->longitude,
+                'status' => (string) $ev->status,
+                'location' => (string) $ev->location_description,
+                'time' => ($ev->occurred_at ?? $ev->created_at)?->format('d M Y H:i') ?? '-',
+                'is_exception' => (bool) $ev->is_exception,
+            ])
+            ->values();
+    @endphp
 
     <script>
         document.addEventListener('DOMContentLoaded', function () {
@@ -468,6 +576,7 @@
 
             const originName = @json($shipment->originLocation->name ?? 'Origin Port');
             const destName = @json($shipment->destinationLocation->name ?? 'Destination Port');
+            const trackingPoints = @json($mapPoints);
 
             const map = L.map('route-map', {
                 scrollWheelZoom: false
@@ -475,31 +584,48 @@
 
             L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
                 maxZoom: 18,
-                attribution: '© OpenStreetMap contributors'
+                attribution: '&copy; OpenStreetMap contributors'
             }).addTo(map);
 
-            const originMarker = L.circleMarker([originLat, originLng], {
+            L.circleMarker([originLat, originLng], {
                 radius: 9,
                 fillColor: '#059669',
                 color: '#ffffff',
                 weight: 2.5,
                 opacity: 1,
                 fillOpacity: 0.95
-            }).addTo(map).bindPopup('<strong>Asal:</strong> ' + originName);
+            }).addTo(map).bindPopup('<strong>Origin:</strong> ' + originName);
 
-            const destMarker = L.circleMarker([destLat, destLng], {
+            L.circleMarker([destLat, destLng], {
                 radius: 9,
                 fillColor: '#e11d48',
                 color: '#ffffff',
                 weight: 2.5,
                 opacity: 1,
                 fillOpacity: 0.95
-            }).addTo(map).bindPopup('<strong>Tujuan:</strong> ' + destName);
+            }).addTo(map).bindPopup('<strong>Destination:</strong> ' + destName);
 
-            const routeLine = L.polyline([
-                [originLat, originLng],
-                [destLat, destLng]
-            ], {
+            const routeCoords = [[originLat, originLng]];
+
+            trackingPoints.forEach(function (pt) {
+                routeCoords.push([pt.lat, pt.lng]);
+                L.circleMarker([pt.lat, pt.lng], {
+                    radius: 7,
+                    fillColor: pt.is_exception ? '#f59e0b' : '#1d4ed8',
+                    color: '#ffffff',
+                    weight: 2,
+                    opacity: 1,
+                    fillOpacity: 0.95
+                }).addTo(map).bindPopup(
+                    '<strong>' + pt.status + '</strong><br>' +
+                    'Lokasi: ' + pt.location + '<br>' +
+                    'Waktu: ' + pt.time
+                );
+            });
+
+            routeCoords.push([destLat, destLng]);
+
+            const routeLine = L.polyline(routeCoords, {
                 color: '#1e3a8a',
                 weight: 3.5,
                 dashArray: '8, 8'

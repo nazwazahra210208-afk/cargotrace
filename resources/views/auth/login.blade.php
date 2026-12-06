@@ -24,7 +24,7 @@
                 <div class="flex space-x-2 text-xs bg-white px-3 py-1.5 rounded-full border border-blue-200 shadow-sm font-bold">
                     <a href="{{ route('admin.lang', 'id') }}" class="{{ session('locale', 'id') == 'id' ? 'text-blue-900 underline' : 'text-slate-400' }}">ID</a>
                     <span class="text-blue-200">|</span>
-                    <a href="{{ route('admin.lang', 'en') }}" class="{{ session('locale', 'en', 'id') == 'en' ? 'text-blue-900 underline' : 'text-slate-400' }}">EN</a>
+                    <a href="{{ route('admin.lang', 'en') }}" class="{{ session('locale', 'id') == 'en' ? 'text-blue-900 underline' : 'text-slate-400' }}">EN</a>
                 </div>
             </div>
 

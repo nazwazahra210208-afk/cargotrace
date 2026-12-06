@@ -3,37 +3,53 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use App\Models\User;
-use App\Models\Shipment;
+use App\Models\AppNotification;
 use App\Models\Carrier;
 use App\Models\Location;
-use App\Models\TrackingEvent;
+use App\Models\Shipment;
 use App\Models\ShipmentException;
+use App\Models\User;
+use App\Services\AuditLogService;
+use App\Services\EtaService;
+use App\Services\ExceptionService;
+use App\Services\GeocodingService;
+use App\Services\NotificationService;
+use App\Services\ShipmentService;
+use App\Services\TrackingService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
 class CargoApiController extends Controller
 {
-    /**
-     * Mengambil user terautentikasi dari Bearer Token
-     */
+    public function __construct(
+        private ShipmentService $shipmentService,
+        private TrackingService $trackingService,
+        private EtaService $etaService,
+        private ExceptionService $exceptionService,
+        private NotificationService $notificationService,
+        private AuditLogService $auditLogService,
+        private GeocodingService $geocodingService,
+    ) {
+    }
+
     private function authenticateUser(Request $request): ?User
     {
-        $token =$request->bearerToken();
+        $token = $request->bearerToken();
         if (empty($token)) {
             return null;
         }
+
         return User::where('api_token', hash('sha256', $token))->first();
     }
 
     /**
      * POST /api/register
      */
-    public function register(Request $request)
+    public function register(Request $request): JsonResponse
     {
-        $validated =$request->validate([
+        $validated = $request->validate([
             'name' => 'required|string|max:255',
             'email' => 'required|email|unique:users,email',
             'password' => 'required|string|min:6',
@@ -46,8 +62,11 @@ class CargoApiController extends Controller
             'email' => $validated['email'],
             'password' => Hash::make($validated['password']),
             'role' => 'customer',
-            'api_token' => hash('sha256', $plainToken),
         ]);
+
+        $user->forceFill([
+            'api_token' => hash('sha256', $plainToken),
+        ])->save();
 
         return response()->json([
             'message' => 'Registration successful.',
@@ -64,22 +83,23 @@ class CargoApiController extends Controller
     /**
      * POST /api/login
      */
-    public function login(Request $request)
+    public function login(Request $request): JsonResponse
     {
-        $validated =$request->validate([
+        $validated = $request->validate([
             'email' => 'required|email',
             'password' => 'required|string',
         ]);
 
-        $user = User::where('email',$validated['email'])->first();
+        $user = User::where('email', $validated['email'])->first();
 
-        if (!$user || !Hash::check($validated['password'],$user->password)) {
+        if (! $user || ! Hash::check($validated['password'], $user->password)) {
             return response()->json([
                 'message' => 'Invalid credentials.',
             ], 401);
         }
 
-        $plainToken = Str::random(60);$user->forceFill([
+        $plainToken = Str::random(60);
+        $user->forceFill([
             'api_token' => hash('sha256', $plainToken),
         ])->save();
 
@@ -98,10 +118,10 @@ class CargoApiController extends Controller
     /**
      * POST /api/logout
      */
-    public function logout(Request $request)
+    public function logout(Request $request): JsonResponse
     {
         $user = $this->authenticateUser($request);
-        if (!$user) {
+        if (! $user) {
             return response()->json(['message' => 'Unauthenticated.'], 401);
         }
 
@@ -113,10 +133,10 @@ class CargoApiController extends Controller
     /**
      * GET /api/user
      */
-    public function user(Request $request)
+    public function user(Request $request): JsonResponse
     {
         $user = $this->authenticateUser($request);
-        if (!$user) {
+        if (! $user) {
             return response()->json(['message' => 'Unauthenticated.'], 401);
         }
 
@@ -131,47 +151,35 @@ class CargoApiController extends Controller
     }
 
     /**
-     * GET /api/shipments (Filter + Pagination, Customer hanya melihat miliknya)
+     * GET /api/shipments
      */
-    public function shipmentsIndex(Request $request)
+    public function shipmentsIndex(Request $request): JsonResponse
     {
         $user = $this->authenticateUser($request);
-        if (!$user) {
+        if (! $user) {
             return response()->json(['message' => 'Unauthenticated.'], 401);
         }
 
-        $query = Shipment::with(['carrier', 'originLocation', 'destinationLocation']);
-
-        if ($user->role === 'customer') {
-            $query->where('user_id',$user->id);
-        }
-
-        if ($request->filled('status')) {
-            $query->where('status',$request->status);
-        }
-        if ($request->filled('shipment_number')) {
-            $query->where('shipment_number', 'like', '\%' .$request->shipment_number . '%');
-        }
-
-        $shipments =$query->latest()->paginate(10);
+        $perPage = min(50, max(1, (int) $request->input('per_page', 10)));
+        $shipments = $this->shipmentService->filterAndPaginate($request->all(), $user, $perPage);
 
         return response()->json($shipments, 200);
     }
 
     /**
-     * POST /api/shipments (Hanya Admin & Operator)
+     * POST /api/shipments
      */
-    public function shipmentsStore(Request $request)
+    public function shipmentsStore(Request $request): JsonResponse
     {
         $user = $this->authenticateUser($request);
-        if (!$user) {
+        if (! $user) {
             return response()->json(['message' => 'Unauthenticated.'], 401);
         }
-        if (!in_array($user->role, ['admin', 'operator'])) {
+        if (! in_array($user->role, ['admin', 'operator'], true)) {
             return response()->json(['message' => 'Forbidden.'], 403);
         }
 
-        $validated =$request->validate([
+        $validated = $request->validate([
             'shipment_number' => 'required|string|unique:shipments,shipment_number',
             'user_id' => 'required|exists:users,id',
             'carrier_id' => 'required|exists:carriers,id',
@@ -182,21 +190,17 @@ class CargoApiController extends Controller
             'volume' => 'required|numeric|min:0.01',
             'expected_departure_date' => 'required|date',
             'expected_arrival_date' => 'required|date|after_or_equal:expected_departure_date',
+            'estimated_arrival_at' => 'nullable|date',
+            'items' => 'nullable|array',
+            'items.*.item_name' => 'required_with:items|string|max:255',
+            'items.*.sku' => 'nullable|string|max:100',
+            'items.*.quantity' => 'nullable|integer|min:1',
+            'items.*.weight' => 'nullable|numeric|min:0.01',
+            'items.*.volume' => 'nullable|numeric|min:0.01',
+            'items.*.description' => 'nullable|string|max:500',
         ]);
 
-        $shipment = Shipment::create([
-            'shipment_number' => strtoupper(trim($validated['shipment_number'])),
-            'user_id' => $validated['user_id'],
-            'carrier_id' => $validated['carrier_id'],
-            'origin_location_id' => $validated['origin_location_id'],
-            'destination_location_id' => $validated['destination_location_id'],
-            'cargo_type' => $validated['cargo_type'],
-            'weight' => $validated['weight'],
-            'volume' => $validated['volume'],
-            'expected_departure_date' => $validated['expected_departure_date'],
-            'expected_arrival_date' => $validated['expected_arrival_date'],
-            'status' => 'Created',
-        ]);
+        $shipment = $this->shipmentService->createShipment($validated, $user->id);
 
         return response()->json([
             'message' => 'Shipment created.',
@@ -207,77 +211,79 @@ class CargoApiController extends Controller
     /**
      * GET /api/shipments/{id}
      */
-    public function shipmentsShow(Request $request,$id)
+    public function shipmentsShow(Request $request, int $id): JsonResponse
     {
         $user = $this->authenticateUser($request);
-        if (!$user) {
+        if (! $user) {
             return response()->json(['message' => 'Unauthenticated.'], 401);
         }
 
-        $shipment = Shipment::with(['carrier', 'originLocation', 'destinationLocation', 'trackingEvents', 'exceptions'])->find($id);
-        if (!$shipment) {
+        $shipment = Shipment::with([
+            'carrier',
+            'originLocation',
+            'destinationLocation',
+            'items',
+            'trackingEvents.creator',
+            'exceptions',
+        ])->find($id);
+
+        if (! $shipment) {
             return response()->json(['message' => 'Shipment not found.'], 404);
         }
 
-        if ($user->role === 'customer' && $shipment->user_id !==$user->id) {
+        if ($user->role === 'customer' && (int) $shipment->user_id !== (int) $user->id) {
             return response()->json(['message' => 'Forbidden.'], 403);
         }
 
-        return response()->json(['data' => $shipment], 200);
+        return response()->json([
+            'data' => $shipment,
+            'eta_evaluation' => $this->etaService->evaluate($shipment),
+        ], 200);
     }
 
     /**
      * PUT/PATCH /api/shipments/{id}
      */
-    public function shipmentsUpdate(Request $request,$id)
+    public function shipmentsUpdate(Request $request, int $id): JsonResponse
     {
         $user = $this->authenticateUser($request);
-        if (!$user) {
+        if (! $user) {
             return response()->json(['message' => 'Unauthenticated.'], 401);
         }
-        if (!in_array($user->role, ['admin', 'operator'])) {
+        if (! in_array($user->role, ['admin', 'operator'], true)) {
             return response()->json(['message' => 'Forbidden.'], 403);
         }
 
         $shipment = Shipment::find($id);
-        if (!$shipment) {
+        if (! $shipment) {
             return response()->json(['message' => 'Shipment not found.'], 404);
         }
 
-        $validated =$request->validate([
-            'status' => 'sometimes|in:Created,In Transit,Delivered',
+        $validated = $request->validate([
+            'status' => 'sometimes|string',
             'cargo_type' => 'sometimes|string|max:255',
             'weight' => 'sometimes|numeric|min:0.1',
+            'volume' => 'sometimes|numeric|min:0.01',
+            'expected_arrival_date' => 'sometimes|date',
+            'estimated_arrival_at' => 'sometimes|nullable|date',
         ]);
 
-        if (isset($validated['status'])) {
-            if (strcasecmp($shipment->status, 'Delivered') === 0 && strcasecmp($validated['status'], 'Delivered') !== 0) {
-                return response()->json([
-                    'message' => 'Invalid status transition: DELIVERED is terminal.',
-                ], 422);
-            }
-            if (strcasecmp($shipment->status, 'In Transit') === 0 && strcasecmp($validated['status'], 'Created') === 0) {
-                return response()->json([
-                    'message' => 'Invalid status transition: cannot revert In Transit to Created.',
-                ], 422);
-            }
-        }
-
-        $shipment->update($validated);
+        $updated = $this->shipmentService->updateShipment($shipment, $validated, $user->id);
 
         return response()->json([
             'message' => 'Shipment updated.',
-            'data' => $shipment,
+            'data' => $updated,
+            'eta_evaluation' => $this->etaService->evaluate($updated),
         ], 200);
     }
 
     /**
      * DELETE /api/shipments/{id}
      */
-    public function shipmentsDestroy(Request $request,$id)
+    public function shipmentsDestroy(Request $request, int $id): JsonResponse
     {
         $user = $this->authenticateUser($request);
-        if (!$user) {
+        if (! $user) {
             return response()->json(['message' => 'Unauthenticated.'], 401);
         }
         if ($user->role !== 'admin') {
@@ -285,11 +291,11 @@ class CargoApiController extends Controller
         }
 
         $shipment = Shipment::find($id);
-        if (!$shipment) {
+        if (! $shipment) {
             return response()->json(['message' => 'Shipment not found.'], 404);
         }
 
-        $shipment->delete();
+        $this->shipmentService->deleteShipment($shipment, $user->id);
 
         return response()->json(['message' => 'Shipment deleted.'], 200);
     }
@@ -297,18 +303,18 @@ class CargoApiController extends Controller
     /**
      * GET /api/shipments/{id}/tracking
      */
-    public function trackingIndex(Request $request,$id)
+    public function trackingIndex(Request $request, int $id): JsonResponse
     {
         $user = $this->authenticateUser($request);
-        if (!$user) {
+        if (! $user) {
             return response()->json(['message' => 'Unauthenticated.'], 401);
         }
 
-        $shipment = Shipment::with('trackingEvents')->find($id);
-        if (!$shipment) {
+        $shipment = Shipment::with('trackingEvents.creator')->find($id);
+        if (! $shipment) {
             return response()->json(['message' => 'Shipment not found.'], 404);
         }
-        if ($user->role === 'customer' && $shipment->user_id !==$user->id) {
+        if ($user->role === 'customer' && (int) $shipment->user_id !== (int) $user->id) {
             return response()->json(['message' => 'Forbidden.'], 403);
         }
 
@@ -318,42 +324,34 @@ class CargoApiController extends Controller
     /**
      * POST /api/shipments/{id}/tracking
      */
-    public function trackingStore(Request $request,$id)
+    public function trackingStore(Request $request, int $id): JsonResponse
     {
         $user = $this->authenticateUser($request);
-        if (!$user) {
+        if (! $user) {
             return response()->json(['message' => 'Unauthenticated.'], 401);
         }
-        if (!in_array($user->role, ['admin', 'operator'])) {
+        if (! in_array($user->role, ['admin', 'operator'], true)) {
             return response()->json(['message' => 'Forbidden.'], 403);
         }
 
         $shipment = Shipment::find($id);
-        if (!$shipment) {
+        if (! $shipment) {
             return response()->json(['message' => 'Shipment not found.'], 404);
         }
 
-        $validated =$request->validate([
-            'title' => 'required|string|max:255',
+        $validated = $request->validate([
+            'title' => 'required_without:status|nullable|string|max:255',
+            'status' => 'required_without:title|nullable|string|max:255',
             'location_name' => 'nullable|string|max:255',
+            'location_description' => 'nullable|string|max:255',
+            'latitude' => 'nullable|numeric|between:-90,90',
+            'longitude' => 'nullable|numeric|between:-180,180',
+            'occurred_at' => 'nullable|date',
+            'estimated_arrival_at' => 'nullable|date',
             'description' => 'nullable|string',
         ]);
 
-        $columns = Schema::getColumnListing('tracking_events');
-        $data = ['shipment_id' =>$shipment->id];
-
-        if (in_array('created_by', $columns)) $data['created_by'] =$user->id;
-        if (in_array('title', $columns)) $data['title'] =$validated['title'];
-        if (in_array('status', $columns)) $data['status'] =$validated['title'];
-        if (in_array('event_name', $columns)) $data['event_name'] =$validated['title'];
-        if (in_array('location_name', $columns)) $data['location_name'] =$validated['location_name'] ?? null;
-        if (in_array('location', $columns)) $data['location'] =$validated['location_name'] ?? null;
-        if (in_array('description', $columns)) $data['description'] =$validated['description'] ?? null;
-        if (in_array('notes', $columns)) $data['notes'] =$validated['description'] ?? null;
-        if (in_array('event_time', $columns))$data['event_time'] = now();
-        if (in_array('occurred_at', $columns))$data['occurred_at'] = now();
-
-        $event = TrackingEvent::create($data);
+        $event = $this->trackingService->addEvent($shipment, $validated, $user->id);
 
         return response()->json([
             'message' => 'Tracking event recorded.',
@@ -364,35 +362,42 @@ class CargoApiController extends Controller
     /**
      * GET /api/carriers
      */
-    public function carriersIndex(Request $request)
+    public function carriersIndex(Request $request): JsonResponse
     {
         $user = $this->authenticateUser($request);
-        if (!$user) {
+        if (! $user) {
             return response()->json(['message' => 'Unauthenticated.'], 401);
         }
 
-        return response()->json(['data' => Carrier::all()], 200);
+        return response()->json(['data' => Carrier::orderBy('name')->get()], 200);
     }
 
     /**
      * POST /api/carriers
      */
-    public function carriersStore(Request $request)
+    public function carriersStore(Request $request): JsonResponse
     {
         $user = $this->authenticateUser($request);
-        if (!$user) {
+        if (! $user) {
             return response()->json(['message' => 'Unauthenticated.'], 401);
         }
         if ($user->role !== 'admin') {
             return response()->json(['message' => 'Forbidden.'], 403);
         }
 
-        $validated =$request->validate([
+        $validated = $request->validate([
             'name' => 'required|string|max:255',
             'code' => 'required|string|max:50|unique:carriers,code',
+            'contact_number' => 'nullable|string|max:50',
         ]);
 
-        $carrier = Carrier::create($validated);
+        $carrier = Carrier::create([
+            'name' => $validated['name'],
+            'code' => strtoupper(trim($validated['code'])),
+            'contact_number' => $validated['contact_number'] ?? null,
+        ]);
+
+        $this->auditLogService->record($user->id, 'CREATE', 'Carrier', "API: Menambah carrier {$carrier->name} ({$carrier->code}).");
 
         return response()->json(['message' => 'Carrier created.', 'data' => $carrier], 201);
     }
@@ -400,38 +405,56 @@ class CargoApiController extends Controller
     /**
      * GET /api/locations
      */
-    public function locationsIndex(Request $request)
+    public function locationsIndex(Request $request): JsonResponse
     {
         $user = $this->authenticateUser($request);
-        if (!$user) {
+        if (! $user) {
             return response()->json(['message' => 'Unauthenticated.'], 401);
         }
 
-        return response()->json(['data' => Location::all()], 200);
+        return response()->json(['data' => Location::orderBy('name')->get()], 200);
     }
 
     /**
      * POST /api/locations
      */
-    public function locationsStore(Request $request)
+    public function locationsStore(Request $request): JsonResponse
     {
         $user = $this->authenticateUser($request);
-        if (!$user) {
+        if (! $user) {
             return response()->json(['message' => 'Unauthenticated.'], 401);
         }
         if ($user->role !== 'admin') {
             return response()->json(['message' => 'Forbidden.'], 403);
         }
 
-        $validated =$request->validate([
+        $validated = $request->validate([
             'name' => 'required|string|max:255',
             'city' => 'required|string|max:255',
             'country' => 'required|string|max:255',
-            'latitude' => 'required|numeric',
-            'longitude' => 'required|numeric',
+            'latitude' => 'nullable|numeric|between:-90,90',
+            'longitude' => 'nullable|numeric|between:-180,180',
         ]);
 
-        $location = Location::create($validated);
+        $lat = $validated['latitude'] ?? null;
+        $lon = $validated['longitude'] ?? null;
+        if ($lat === null || $lon === null) {
+            $geo = $this->geocodingService->geocode("{$validated['city']}, {$validated['country']}");
+            if ($geo !== null) {
+                $lat = $lat ?? $geo['latitude'];
+                $lon = $lon ?? $geo['longitude'];
+            }
+        }
+
+        $location = Location::create([
+            'name' => $validated['name'],
+            'city' => $validated['city'],
+            'country' => $validated['country'],
+            'latitude' => $lat,
+            'longitude' => $lon,
+        ]);
+
+        $this->auditLogService->record($user->id, 'CREATE', 'Location', "API: Menambah lokasi {$location->name}.");
 
         return response()->json(['message' => 'Location created.', 'data' => $location], 201);
     }
@@ -439,18 +462,18 @@ class CargoApiController extends Controller
     /**
      * GET /api/shipments/{id}/exceptions
      */
-    public function exceptionsIndex(Request $request,$id)
+    public function exceptionsIndex(Request $request, int $id): JsonResponse
     {
         $user = $this->authenticateUser($request);
-        if (!$user) {
+        if (! $user) {
             return response()->json(['message' => 'Unauthenticated.'], 401);
         }
 
         $shipment = Shipment::with('exceptions')->find($id);
-        if (!$shipment) {
+        if (! $shipment) {
             return response()->json(['message' => 'Shipment not found.'], 404);
         }
-        if ($user->role === 'customer' && $shipment->user_id !==$user->id) {
+        if ($user->role === 'customer' && (int) $shipment->user_id !== (int) $user->id) {
             return response()->json(['message' => 'Forbidden.'], 403);
         }
 
@@ -460,34 +483,31 @@ class CargoApiController extends Controller
     /**
      * POST /api/shipments/{id}/exceptions
      */
-    public function exceptionsStore(Request $request,$id)
+    public function exceptionsStore(Request $request, int $id): JsonResponse
     {
         $user = $this->authenticateUser($request);
-        if (!$user) {
+        if (! $user) {
             return response()->json(['message' => 'Unauthenticated.'], 401);
         }
-        if (!in_array($user->role, ['admin', 'operator'])) {
+        if (! in_array($user->role, ['admin', 'operator'], true)) {
             return response()->json(['message' => 'Forbidden.'], 403);
         }
 
         $shipment = Shipment::find($id);
-        if (!$shipment) {
+        if (! $shipment) {
             return response()->json(['message' => 'Shipment not found.'], 404);
         }
 
-        $validated =$request->validate([
-            'exception_type' => 'required|string|max:255',
-            'description' => 'required|string',
-            'severity' => 'required|in:LOW,MEDIUM,HIGH,CRITICAL',
+        $types = implode(',', config('cargotrace.exception_types', []));
+        $severities = implode(',', config('cargotrace.exception_severities', []));
+
+        $validated = $request->validate([
+            'exception_type' => "required|in:{$types}",
+            'description' => 'required|string|max:1000',
+            'severity' => "required|in:{$severities}",
         ]);
 
-        $exception = ShipmentException::create([
-            'shipment_id' => $shipment->id,
-            'exception_type' => $validated['exception_type'],
-            'description' => $validated['description'],
-            'severity' => $validated['severity'],
-            'resolved' => false,
-        ]);
+        $exception = $this->exceptionService->reportException($shipment, $validated, $user->id);
 
         return response()->json(['message' => 'Exception recorded.', 'data' => $exception], 201);
     }
@@ -495,25 +515,117 @@ class CargoApiController extends Controller
     /**
      * PATCH /api/exceptions/{id}
      */
-    public function exceptionsResolve(Request $request,$id)
+    public function exceptionsResolve(Request $request, int $id): JsonResponse
     {
         $user = $this->authenticateUser($request);
-        if (!$user) {
+        if (! $user) {
             return response()->json(['message' => 'Unauthenticated.'], 401);
         }
-        if (!in_array($user->role, ['admin', 'operator'])) {
+        if (! in_array($user->role, ['admin', 'operator'], true)) {
             return response()->json(['message' => 'Forbidden.'], 403);
         }
 
-        $exception = ShipmentException::find($id);
-        if (!$exception) {
+        $exception = ShipmentException::with('shipment')->find($id);
+        if (! $exception) {
             return response()->json(['message' => 'Exception not found.'], 404);
         }
 
-        $exception->update([
-            'resolved' => $request->boolean('resolved', true),
+        $statuses = implode(',', config('cargotrace.exception_statuses', []));
+        $targetStatus = $request->input('status');
+        if ($targetStatus === null && $request->has('resolved')) {
+            $targetStatus = $request->boolean('resolved') ? 'RESOLVED' : 'OPEN';
+        }
+        $targetStatus = $targetStatus ?? 'RESOLVED';
+
+        $request->merge(['status' => $targetStatus]);
+        $validated = $request->validate([
+            'status' => "required|in:{$statuses}",
+            'resolution_notes' => 'nullable|string|max:1000',
         ]);
 
-        return response()->json(['message' => 'Exception updated.', 'data' => $exception], 200);
+        $updated = $this->exceptionService->updateStatus(
+            $exception,
+            $validated['status'],
+            $validated['resolution_notes'] ?? null,
+            $user->id
+        );
+
+        return response()->json(['message' => 'Exception updated.', 'data' => $updated], 200);
+    }
+
+    /**
+     * GET /api/notifications
+     */
+    public function notificationsIndex(Request $request): JsonResponse
+    {
+        $user = $this->authenticateUser($request);
+        if (! $user) {
+            return response()->json(['message' => 'Unauthenticated.'], 401);
+        }
+
+        return response()->json([
+            'unread_count' => $this->notificationService->unreadCountFor($user->id),
+            'data' => $this->notificationService->recentFor($user->id, 20),
+        ], 200);
+    }
+
+    /**
+     * PATCH /api/notifications/{id}/read
+     */
+    public function notificationsMarkRead(Request $request, int $id): JsonResponse
+    {
+        $user = $this->authenticateUser($request);
+        if (! $user) {
+            return response()->json(['message' => 'Unauthenticated.'], 401);
+        }
+
+        $notification = AppNotification::find($id);
+        if (! $notification) {
+            return response()->json(['message' => 'Notification not found.'], 404);
+        }
+        if ((int) $notification->user_id !== (int) $user->id) {
+            return response()->json(['message' => 'Forbidden.'], 403);
+        }
+
+        $updated = $this->notificationService->markAsRead($notification);
+
+        return response()->json(['message' => 'Notification marked as read.', 'data' => $updated], 200);
+    }
+
+    /**
+     * GET /api/dashboard/metrics
+     */
+    public function dashboardMetrics(Request $request): JsonResponse
+    {
+        $user = $this->authenticateUser($request);
+        if (! $user) {
+            return response()->json(['message' => 'Unauthenticated.'], 401);
+        }
+
+        $query = Shipment::query();
+        if ($user->role === 'customer') {
+            $query->where('user_id', $user->id);
+        }
+
+        $total = (clone $query)->count();
+        $inTransit = (clone $query)->whereIn('status', ['IN_TRANSIT', 'In Transit'])->count();
+        $delivered = (clone $query)->whereIn('status', ['DELIVERED', 'Delivered'])->count();
+        $delayed = (clone $query)->where('is_delayed', true)->count();
+
+        $exceptionsQuery = ShipmentException::whereIn('status', ['OPEN', 'INVESTIGATING']);
+        if ($user->role === 'customer') {
+            $exceptionsQuery->whereHas('shipment', fn ($q) => $q->where('user_id', $user->id));
+        }
+
+        return response()->json([
+            'data' => [
+                'total_shipments' => $total,
+                'in_transit' => $inTransit,
+                'delivered' => $delivered,
+                'delayed' => $delayed,
+                'open_exceptions' => $exceptionsQuery->count(),
+                'delay_rate_percent' => $total > 0 ? round(($delayed / $total) * 100, 1) : 0.0,
+            ],
+        ], 200);
     }
 }

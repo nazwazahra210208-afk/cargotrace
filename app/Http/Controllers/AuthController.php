@@ -2,19 +2,19 @@
 
 namespace App\Http\Controllers;
 
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\View\View;
 
 class AuthController extends Controller
 {
-    // Menampilkan form login
-    public function showLogin()
+    public function showLogin(): View
     {
         return view('auth.login');
     }
 
-    // Memproses data login
-    public function login(Request $request)
+    public function login(Request $request): RedirectResponse
     {
         $credentials = $request->validate([
             'email' => 'required|email',
@@ -24,16 +24,16 @@ class AuthController extends Controller
         if (Auth::attempt($credentials)) {
             $request->session()->regenerate();
 
-            // Arahkan berdasarkan role setelah berhasil login
             $user = Auth::user();
-            
+
             if ($user->role === 'admin') {
                 return redirect('/admin/dashboard')->with('success', 'Berhasil login sebagai Administrator');
-            } elseif ($user->role === 'operator') {
+            }
+            if ($user->role === 'operator') {
                 return redirect('/dashboard')->with('success', 'Berhasil login sebagai Operator');
             }
 
-            return redirect('/track')->with('success', 'Berhasil login.');
+            return redirect('/dashboard')->with('success', 'Berhasil login sebagai Customer.');
         }
 
         return back()->withErrors([
@@ -41,8 +41,7 @@ class AuthController extends Controller
         ])->onlyInput('email');
     }
 
-    // Memproses logout
-    public function logout(Request $request)
+    public function logout(Request $request): RedirectResponse
     {
         Auth::logout();
         $request->session()->invalidate();

@@ -1,13 +1,18 @@
 <?php
 
-use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Api\CargoApiController;
+use Illuminate\Support\Facades\Route;
 
 // Authentication
 Route::post('/register', [CargoApiController::class, 'register']);
 Route::post('/login', [CargoApiController::class, 'login']);
 Route::post('/logout', [CargoApiController::class, 'logout']);
 Route::get('/user', [CargoApiController::class, 'user']);
+
+// Dashboard Metrics & Notifications
+Route::get('/dashboard/metrics', [CargoApiController::class, 'dashboardMetrics']);
+Route::get('/notifications', [CargoApiController::class, 'notificationsIndex']);
+Route::patch('/notifications/{id}/read', [CargoApiController::class, 'notificationsMarkRead']);
 
 // Shipments & Tracking
 Route::get('/shipments', [CargoApiController::class, 'shipmentsIndex']);

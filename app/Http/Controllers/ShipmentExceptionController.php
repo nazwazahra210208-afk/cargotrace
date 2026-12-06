@@ -4,43 +4,51 @@ namespace App\Http\Controllers;
 
 use App\Models\Shipment;
 use App\Models\ShipmentException;
-use App\Models\AuditLog;
+use App\Services\ExceptionService;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Schema;
 
 class ShipmentExceptionController extends Controller
 {
-    /**
-     * Menyimpan data kendala (exception) baru untuk suatu pengiriman
-     */
-    public function store(Request $request,$shipmentId)
+    public function __construct(private ExceptionService $exceptionService)
     {
-        $request->validate([
-            'exception_type' => 'required|string|max:255',
-            'description' => 'required|string',
-            'severity' => 'required|in:LOW,MEDIUM,HIGH,CRITICAL',
+    }
+
+    public function store(Request $request, int $shipmentId): RedirectResponse
+    {
+        $types = implode(',', config('cargotrace.exception_types', []));
+        $severities = implode(',', config('cargotrace.exception_severities', []));
+
+        $validated = $request->validate([
+            'exception_type' => "required|in:{$types}",
+            'description' => 'required|string|max:1000',
+            'severity' => "required|in:{$severities}",
         ]);
 
         $shipment = Shipment::findOrFail($shipmentId);
-
-        ShipmentException::create([
-            'shipment_id' => $shipment->id,
-            'exception_type' => $request->exception_type,
-            'description' => $request->description,
-            'severity' => $request->severity,
-            'resolved' => false,
-        ]);
-
-        if (Auth::check() && Schema::hasTable('audit_logs')) {
-            AuditLog::create([
-                'user_id' => Auth::id(),
-                'action' => 'CREATE',
-                'target_entity' => 'ShipmentException',
-                'details' => 'Kendala "' . $request->exception_type . '" (' . $request->severity . ') dicatat pada ' .$shipment->shipment_number,
-            ]);
-        }
+        $this->exceptionService->reportException($shipment, $validated, (int) Auth::id());
 
         return redirect()->back()->with('success', 'Kendala pengiriman berhasil dicatat.');
+    }
+
+    public function updateStatus(Request $request, int $id): RedirectResponse
+    {
+        $statuses = implode(',', config('cargotrace.exception_statuses', []));
+
+        $validated = $request->validate([
+            'status' => "required|in:{$statuses}",
+            'resolution_notes' => 'nullable|string|max:1000',
+        ]);
+
+        $exception = ShipmentException::with('shipment')->findOrFail($id);
+        $this->exceptionService->updateStatus(
+            $exception,
+            $validated['status'],
+            $validated['resolution_notes'] ?? null,
+            (int) Auth::id()
+        );
+
+        return redirect()->back()->with('success', 'Status exception berhasil diperbarui menjadi '.$validated['status'].'.');
     }
 }

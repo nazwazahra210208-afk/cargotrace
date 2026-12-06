@@ -39,7 +39,6 @@
         </div>
     </nav>
 
-    <!-- Main Container -->
     <div class="container mx-auto p-6 max-w-3xl space-y-6 relative z-10">
         @if($errors->any())
             <div class="bg-red-50 border border-red-300 text-red-800 p-4 rounded-xl text-sm space-y-1">
@@ -74,23 +73,34 @@
                         class="w-full rounded-xl border border-blue-200 bg-white/90 px-4 py-3 text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-900">
                 </div>
 
-                <div>
-                    <label class="block text-sm font-bold text-blue-950 mb-1.5">
-                        {{ session('locale', 'id') == 'en' ? 'Cargo Weight (kg)' : 'Berat Muatan (kg)' }}
-                    </label>
-                    <input type="number" step="0.01" min="0.1" name="weight" value="{{ old('weight', $shipment->weight) }}" required
-                        class="w-full rounded-xl border border-blue-200 bg-white/90 px-4 py-3 text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-900">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-sm font-bold text-blue-950 mb-1.5">
+                            {{ session('locale', 'id') == 'en' ? 'Cargo Weight (kg)' : 'Berat Muatan (kg)' }}
+                        </label>
+                        <input type="number" step="0.01" min="0.1" name="weight" value="{{ old('weight', $shipment->weight) }}" required
+                            class="w-full rounded-xl border border-blue-200 bg-white/90 px-4 py-3 text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-900">
+                    </div>
+
+                    <div>
+                        <label class="block text-sm font-bold text-blue-950 mb-1.5">
+                            Expected Arrival Date (ETA)
+                        </label>
+                        <input type="date" name="expected_arrival_date" value="{{ old('expected_arrival_date', $shipment->expected_arrival_date) }}"
+                            class="w-full rounded-xl border border-blue-200 bg-white/90 px-4 py-3 text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-900">
+                    </div>
                 </div>
 
                 <div>
                     <label class="block text-sm font-bold text-blue-950 mb-1.5">
-                        Status
+                        Status <span class="text-xs font-normal text-slate-500">(Current: {{ $normalizedStatus ?? $shipment->status }})</span>
                     </label>
                     <select name="status" required
                         class="w-full rounded-xl border border-blue-200 bg-white/90 px-4 py-3 text-sm font-bold text-blue-950 focus:outline-none focus:ring-2 focus:ring-blue-900">
-                        <option value="Created" {{ old('status', $shipment->status) == 'Created' ? 'selected' : '' }}>Created</option>
-                        <option value="In Transit" {{ old('status', $shipment->status) == 'In Transit' ? 'selected' : '' }}>In Transit</option>
-                        <option value="Delivered" {{ old('status', $shipment->status) == 'Delivered' ? 'selected' : '' }}>Delivered</option>
+                        <option value="{{ $normalizedStatus ?? $shipment->status }}" selected>{{ $normalizedStatus ?? $shipment->status }} (Keep Current)</option>
+                        @foreach($allowedNextStatuses ?? [] as $nextStatus)
+                            <option value="{{ $nextStatus }}">{{ $nextStatus }}</option>
+                        @endforeach
                     </select>
                 </div>
 

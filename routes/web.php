@@ -1,71 +1,59 @@
 <?php
 
-use Illuminate\Support\Facades\Route;
-use Illuminate\Support\Facades\Session;
-use App\Http\Controllers\ShipmentController;
-use App\Http\Controllers\ShipmentExceptionController;
-use App\Http\Controllers\AuthController;
-use App\Http\Controllers\DashboardController;
-use App\Http\Controllers\AdminController;
 use App\Http\Controllers\Admin\CarrierController;
 use App\Http\Controllers\Admin\LocationController;
 use App\Http\Controllers\Admin\UserController;
+use App\Http\Controllers\AdminController;
+use App\Http\Controllers\AuthController;
+use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\ShipmentController;
+use App\Http\Controllers\ShipmentExceptionController;
+use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Session;
 
 // ==========================================
-// RUTE PUBLIK & BAHASA (Bisa diakses siapa saja)
+// RUTE PUBLIK & BAHASA
 // ==========================================
-
-// Rute Ganti Bahasa
-Route::get('/lang/{locale}', function ($locale) {
-    if (in_array($locale, ['id', 'en'])) {
+Route::get('/lang/{locale}', function (string $locale) {
+    if (in_array($locale, ['id', 'en'], true)) {
         Session::put('locale', $locale);
     }
+
     return redirect()->back();
 })->name('admin.lang');
 
-// Halaman utama (root) menampilkan form login (GET)
 Route::get('/', [AuthController::class, 'showLogin'])->name('login');
-
-// Menangani POST langsung dari form root (/)
 Route::post('/', [AuthController::class, 'login']);
-
-// Rute GET dan POST cadangan untuk login & logout
 Route::get('/login', [AuthController::class, 'showLogin']);
 Route::post('/login', [AuthController::class, 'login']);
 Route::post('/logout', [AuthController::class, 'logout']);
 
-// Halaman Beranda Publik untuk pelacakan resi
-Route::get('/track', function () {
-    return view('welcome');
-});
-
-// Route publik untuk pencarian resi
+Route::get('/track', fn () => view('welcome'));
 Route::post('/track/search', [ShipmentController::class, 'search']);
-
-// Route untuk fitur lacak resi pengiriman
-Route::get('/track/{shipmentNumber}', [ShipmentController::class, 'track']);
-
+Route::get('/track/{shipmentNumber}', [ShipmentController::class, 'track'])->name('shipments.track');
 
 // ==========================================
-// RUTE YANG DILINDUNGI (Semua User Login: Operator & Customer)
+// RUTE YANG DILINDUNGI (Semua User Login)
 // ==========================================
 Route::middleware(['auth'])->group(function () {
-    Route::get('/dashboard', [DashboardController::class, 'index']);
+    Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
+    Route::get('/shipments/detail/{id}', [ShipmentController::class, 'show'])->name('shipments.show');
+    Route::post('/notifications/{id}/read', [DashboardController::class, 'markNotificationRead'])->name('notifications.read');
+    Route::post('/notifications/read-all', [DashboardController::class, 'markAllNotificationsRead'])->name('notifications.readAll');
 });
 
-
 // ==========================================
-// RUTE YANG DILINDUNGI (Khusus Operator)
+// RUTE OPERASIONAL (Operator & Admin)
 // ==========================================
-Route::middleware(['auth', 'role:operator'])->group(function () {
-    Route::get('/shipments', [ShipmentController::class, 'index']);
-    Route::get('/shipments/create', [ShipmentController::class, 'create']);
-    Route::post('/shipments', [ShipmentController::class, 'store']);
+Route::middleware(['auth', 'role:operator,admin'])->group(function () {
+    Route::get('/shipments', [ShipmentController::class, 'index'])->name('shipments.index');
+    Route::get('/shipments/create', [ShipmentController::class, 'create'])->name('shipments.create');
+    Route::post('/shipments', [ShipmentController::class, 'store'])->name('shipments.store');
     Route::post('/shipments/{id}/status', [ShipmentController::class, 'operatorUpdateStatus'])->name('operator.shipments.status');
     Route::post('/shipments/{id}/tracking-events', [ShipmentController::class, 'storeTrackingEvent'])->name('operator.shipments.events');
-    Route::post('/shipments/{id}/exceptions', [ShipmentExceptionController::class, 'store']);
+    Route::post('/shipments/{id}/exceptions', [ShipmentExceptionController::class, 'store'])->name('operator.shipments.exceptions');
+    Route::patch('/exceptions/{id}/status', [ShipmentExceptionController::class, 'updateStatus'])->name('exceptions.status');
 });
-
 
 // ==========================================
 // RUTE KHUSUS ADMINISTRATOR
@@ -73,12 +61,10 @@ Route::middleware(['auth', 'role:operator'])->group(function () {
 Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->group(function () {
     Route::get('/dashboard', [AdminController::class, 'dashboard'])->name('dashboard');
 
-    // Manajemen Carrier, Lokasi, dan User
-    Route::resource('carriers', CarrierController::class);
-    Route::resource('locations', LocationController::class);
-    Route::resource('users', UserController::class);
+    Route::resource('carriers', CarrierController::class)->only(['index', 'create', 'store', 'destroy']);
+    Route::resource('locations', LocationController::class)->only(['index', 'create', 'store', 'destroy']);
+    Route::resource('users', UserController::class)->only(['index', 'create', 'store', 'destroy']);
 
-    // Pemetaan Manual Shipment Khusus Admin agar aman dari error 403 / salah arah
     Route::get('/shipments', [ShipmentController::class, 'adminIndex'])->name('shipments.index');
     Route::get('/shipments/create', [ShipmentController::class, 'adminCreate'])->name('shipments.create');
     Route::post('/shipments', [ShipmentController::class, 'adminStore'])->name('shipments.store');

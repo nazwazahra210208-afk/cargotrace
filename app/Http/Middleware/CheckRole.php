@@ -13,17 +13,15 @@ class CheckRole
      *
      * @param  \Closure(\Illuminate\Http\Request): (\Symfony\Component\HttpFoundation\Response)  $next
      */
-    public function handle(Request $request, Closure $next, string $role): Response
+    public function handle(Request $request, Closure $next, string ...$roles): Response
     {
-        // Pastikan user sudah login
-        if (!auth()->check()) {
+        if (! auth()->check()) {
             return redirect('/login');
         }
 
         $user = auth()->user();
 
-        // Cek apakah role user sesuai dengan yang diizinkan
-        if ($user->role !== $role) {
+        if (! in_array($user->role, $roles, true)) {
             abort(403, 'Unauthorized action. Anda tidak memiliki hak akses ke halaman ini.');
         }
 

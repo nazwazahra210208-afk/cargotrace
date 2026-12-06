@@ -3,11 +3,11 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{{ session('locale', 'id') == 'en' ? 'Shipment Data - CargoTrace Admin' : 'Data Pengiriman - CargoTrace Admin' }}</title>
+    <title>{{ session('locale', 'id') == 'en' ? 'Operational Shipments - CargoTrace' : 'Data Pengiriman Operasional - CargoTrace' }}</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <style>
         .light-glass {
-            background: rgba(255, 255, 255, 0.90);
+            background: rgba(255, 255, 255, 0.92);
             backdrop-filter: blur(16px);
             border: 1px solid rgba(191, 219, 254, 0.6);
         }
@@ -21,7 +21,7 @@
             <div class="flex items-center space-x-3">
                 <div class="bg-blue-950 text-white p-2 rounded-xl shadow">🚢</div>
                 <h1 class="text-xl font-extrabold tracking-wide text-blue-950">
-                    CargoTrace <span class="text-blue-700 font-medium">— {{ session('locale', 'id') == 'en' ? 'Shipment Data' : 'Data Pengiriman' }}</span>
+                    CargoTrace <span class="text-blue-700 font-medium">— {{ session('locale', 'id') == 'en' ? 'Operational Shipments' : 'Pengiriman Operasional' }}</span>
                 </h1>
             </div>
 
@@ -32,25 +32,27 @@
                     <a href="{{ route('admin.lang', 'en') }}" class="{{ session('locale', 'id') == 'en' ? 'text-blue-900 underline' : 'text-slate-400' }}">EN</a>
                 </div>
 
-                <a href="{{ route('admin.dashboard') }}" class="bg-blue-950 hover:bg-blue-900 text-white px-5 py-2 rounded-xl text-sm font-semibold transition shadow-md">
+                @php
+                    $dashUrl = auth()->check() && auth()->user()->role === 'admin' ? route('admin.dashboard') : url('/dashboard');
+                @endphp
+                <a href="{{ $dashUrl }}" class="bg-blue-950 hover:bg-blue-900 text-white px-5 py-2 rounded-xl text-sm font-semibold transition shadow-md">
                     {{ session('locale', 'id') == 'en' ? 'Back to Dashboard' : 'Kembali ke Dashboard' }}
                 </a>
             </div>
         </div>
     </nav>
 
-    <!-- Content Container -->
     <div class="container mx-auto p-6 space-y-6 relative z-10">
         <div class="light-glass rounded-3xl p-8 shadow-xl border border-blue-200 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
             <div>
                 <h2 class="text-2xl font-black text-blue-950">
-                    {{ session('locale', 'id') == 'en' ? 'All Shipment Data' : 'Semua Data Pengiriman' }}
+                    {{ session('locale', 'id') == 'en' ? 'Operational Shipment Management' : 'Kelola Data Pengiriman' }}
                 </h2>
                 <p class="text-slate-600 text-sm font-medium mt-1">
-                    {{ session('locale', 'id') == 'en' ? 'Monitor tracking numbers, routes, current status, and estimated time of arrival (ETA).' : 'Pantau nomor resi, rute, status terkini, dan estimasi waktu (ETA) pengiriman.' }}
+                    {{ session('locale', 'id') == 'en' ? 'Search, filter, monitor ETA delays, and update shipment tracking.' : 'Cari, filter, pantau keterlambatan ETA, dan perbarui status tracking pengiriman.' }}
                 </p>
             </div>
-            <a href="{{ route('admin.shipments.create') }}" class="bg-blue-950 hover:bg-blue-900 text-white px-6 py-3 rounded-xl text-sm font-bold shadow-lg transition">
+            <a href="{{ url('/shipments/create') }}" class="bg-blue-950 hover:bg-blue-900 text-white px-6 py-3 rounded-xl text-sm font-bold shadow-lg transition">
                 {{ session('locale', 'id') == 'en' ? '+ Add Shipment' : '+ Tambah Shipment' }}
             </a>
         </div>
@@ -61,8 +63,46 @@
             </div>
         @endif
 
+        <!-- Server-Side Search & Filter -->
+        <div class="light-glass rounded-2xl p-5 shadow-md border border-blue-200">
+            <form method="GET" action="{{ url('/shipments') }}" class="grid grid-cols-1 md:grid-cols-4 lg:grid-cols-6 gap-3">
+                <input type="text" name="search" value="{{ request('search') }}" placeholder="Resi / Cargo type..." class="rounded-xl border border-blue-200 bg-white px-3.5 py-2.5 text-sm">
+
+                <select name="status" class="rounded-xl border border-blue-200 bg-white px-3 py-2.5 text-sm">
+                    <option value="">Semua Status</option>
+                    @foreach(config('cargotrace.statuses', ['CREATED', 'BOOKED', 'PICKED_UP', 'IN_TRANSIT', 'DELIVERED']) as $st)
+                        <option value="{{ $st }}" {{ strtoupper(str_replace(' ', '_', (string) request('status'))) === $st ? 'selected' : '' }}>{{ $st }}</option>
+                    @endforeach
+                </select>
+
+                <select name="carrier_id" class="rounded-xl border border-blue-200 bg-white px-3 py-2.5 text-sm">
+                    <option value="">Semua Carrier</option>
+                    @foreach($carriers ?? [] as $car)
+                        <option value="{{ $car->id }}" {{ request('carrier_id') == $car->id ? 'selected' : '' }}>{{ $car->name }}</option>
+                    @endforeach
+                </select>
+
+                <select name="delayed" class="rounded-xl border border-blue-200 bg-white px-3 py-2.5 text-sm">
+                    <option value="">Semua ETA</option>
+                    <option value="1" {{ request('delayed') === '1' ? 'selected' : '' }}>Delayed Only</option>
+                    <option value="0" {{ request('delayed') === '0' ? 'selected' : '' }}>On Time Only</option>
+                </select>
+
+                <select name="sort_by" class="rounded-xl border border-blue-200 bg-white px-3 py-2.5 text-sm">
+                    <option value="created_at" {{ request('sort_by') === 'created_at' ? 'selected' : '' }}>Sort: Terbaru</option>
+                    <option value="expected_arrival_date" {{ request('sort_by') === 'expected_arrival_date' ? 'selected' : '' }}>Sort: ETA</option>
+                    <option value="shipment_number" {{ request('sort_by') === 'shipment_number' ? 'selected' : '' }}>Sort: No. Resi</option>
+                </select>
+
+                <div class="flex gap-2">
+                    <button type="submit" class="flex-1 bg-blue-950 hover:bg-blue-900 text-white rounded-xl px-4 py-2.5 text-sm font-bold transition">Filter</button>
+                    <a href="{{ url('/shipments') }}" class="bg-slate-200 hover:bg-slate-300 text-slate-700 rounded-xl px-3 py-2.5 text-sm font-bold">Reset</a>
+                </div>
+            </form>
+        </div>
+
         <!-- Tabel Data Pengiriman -->
-        <div class="light-glass rounded-3xl p-6 shadow-xl border border-blue-200">
+        <div class="light-glass rounded-3xl p-6 shadow-xl border border-blue-200 space-y-4">
             <div class="overflow-x-auto">
                 <table class="w-full text-left border-collapse">
                     <thead>
@@ -70,17 +110,17 @@
                             <th class="p-4 rounded-l-xl">TRACKING NUMBER</th>
                             <th class="p-4">{{ session('locale', 'id') == 'en' ? 'ROUTE (ORIGIN → DESTINATION)' : 'RUTE (ASAL → TUJUAN)' }}</th>
                             <th class="p-4">STATUS</th>
-                            <th class="p-4">ETA</th>
-                            <th class="p-4 rounded-r-xl">ACTIONS</th>
+                            <th class="p-4">ETA / DELAY</th>
+                            <th class="p-4 rounded-r-xl text-right">ACTIONS</th>
                         </tr>
                     </thead>
                     <tbody class="text-sm text-slate-700 divide-y divide-blue-100">
                         @forelse($shipments ?? [] as $shipment)
                             @php
-                                $resi = $shipment->shipment_number ?? $shipment->tracking_number ?? '-';
-                                $asal = $shipment->originLocation->name ?? $shipment->origin ?? '-';
-                                $tujuan = $shipment->destinationLocation->name ?? $shipment->destination ?? '-';
-                                $eta = $shipment->expected_arrival_date ?? $shipment->eta ?? '-';
+                                $resi = $shipment->shipment_number ?? '-';
+                                $asal = $shipment->originLocation->name ?? '-';
+                                $tujuan = $shipment->destinationLocation->name ?? '-';
+                                $eta = $shipment->expected_arrival_date ?? '-';
                             @endphp
                             <tr class="hover:bg-blue-50/60 transition">
                                 <td class="p-4 font-mono font-bold text-blue-900">
@@ -88,42 +128,46 @@
                                     <div class="text-xs font-sans font-normal text-slate-500">{{ $shipment->user->name ?? '-' }} • {{ $shipment->carrier->name ?? '-' }}</div>
                                 </td>
                                 <td class="p-4 font-medium">{{ $asal }} → {{ $tujuan }}</td>
-                                <td class="p-4">
-                                    <span class="bg-blue-100 text-blue-900 border border-blue-300 px-3 py-1 rounded-md text-xs font-mono font-bold">
-                                        {{ $shipment->status ?? 'Pending' }}
+                                <td class="p-4 space-y-1">
+                                    <span class="bg-blue-100 text-blue-900 border border-blue-300 px-3 py-1 rounded-md text-xs font-mono font-bold inline-block">
+                                        {{ $shipment->status }}
                                     </span>
+                                    @if(($shipment->open_exceptions_count ?? 0) > 0)
+                                        <span class="bg-amber-100 text-amber-900 border border-amber-300 px-2 py-0.5 rounded text-[10px] font-bold inline-block">
+                                            ⚠ {{ $shipment->open_exceptions_count }} Exception
+                                        </span>
+                                    @endif
                                 </td>
-                                <td class="p-4 font-mono text-xs text-slate-600">{{ $eta }}</td>
-                                <td class="p-4">
-                                    <div class="flex items-center space-x-2">
-                                        @if($resi !== '-')
-                                            <a href="{{ url('/track/' . $resi) }}" class="bg-blue-50 hover:bg-blue-100 text-blue-900 border border-blue-200 px-3 py-1 rounded-lg text-xs font-bold transition">
-                                                Detail
-                                            </a>
-                                        @endif
-                                        <a href="{{ route('admin.shipments.edit', $shipment->id) }}" class="bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 px-3 py-1 rounded-lg text-xs font-bold transition">
-                                            Edit
-                                        </a>
-                                        <form action="{{ route('admin.shipments.destroy', $shipment->id) }}" method="POST" onsubmit="return confirm('Yakin ingin menghapus data pengiriman ini?');">
-                                            @csrf
-                                            @method('DELETE')
-                                            <button type="submit" class="bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 px-3 py-1 rounded-lg text-xs font-bold transition">
-                                                {{ session('locale', 'id') == 'en' ? 'Delete' : 'Hapus' }}
-                                            </button>
-                                        </form>
-                                    </div>
+                                <td class="p-4 font-mono text-xs text-slate-600 space-y-1">
+                                    <div>{{ $eta }}</div>
+                                    @if($shipment->is_delayed)
+                                        <span class="bg-rose-100 text-rose-900 px-2 py-0.5 rounded text-[10px] font-bold inline-block">
+                                            DELAYED (+{{ $shipment->delay_hours }}h • {{ $shipment->delay_severity }})
+                                        </span>
+                                    @endif
+                                </td>
+                                <td class="p-4 text-right">
+                                    <a href="{{ url('/track/' . $resi) }}" class="inline-block bg-blue-950 hover:bg-blue-900 text-white px-3.5 py-1.5 rounded-lg text-xs font-bold transition">
+                                        {{ session('locale', 'id') == 'en' ? 'Track & Manage' : 'Kelola & Lacak' }}
+                                    </a>
                                 </td>
                             </tr>
                         @empty
                             <tr>
                                 <td colspan="5" class="p-12 text-center text-slate-400 italic font-medium">
-                                    {{ session('locale', 'id') == 'en' ? 'No shipment data recorded in the system yet.' : 'Belum ada data pengiriman yang terekam dalam sistem.' }}
+                                    {{ session('locale', 'id') == 'en' ? 'No shipment data matched your criteria.' : 'Tidak ada data pengiriman yang sesuai filter.' }}
                                 </td>
                             </tr>
                         @endforelse
                     </tbody>
                 </table>
             </div>
+
+            @if(method_exists($shipments, 'links'))
+                <div class="pt-2">
+                    {{ $shipments->links() }}
+                </div>
+            @endif
         </div>
     </div>
 </body>
