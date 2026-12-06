@@ -138,23 +138,103 @@ flowchart LR
 
 ## Entity Relationship Diagram (ERD) & Data Dictionary
 
-![CargoTrace Entity Relationship Diagram](Tabel%20ERD%20Cargo.png)
-
 ```mermaid
 erDiagram
-    users ||--o{ shipments : "owns (customer)"
-    users ||--o{ tracking_events : "records (created_by)"
-    users ||--o{ shipment_exceptions : "reports (reported_by)"
-    users ||--o{ notifications : "receives"
-    users ||--o{ audit_logs : "performs"
-    carriers ||--o{ shipments : "transports"
-    locations ||--o{ shipments : "origin_location_id"
-    locations ||--o{ shipments : "destination_location_id"
-    shipments ||--o{ shipment_items : "contains"
-    shipments ||--o{ tracking_events : "tracks"
-    shipments ||--o{ shipment_exceptions : "experiences"
-    shipments ||--o{ notifications : "triggers"
+    USERS ||--o{ SHIPMENTS : owns
+    USERS ||--o{ AUDIT_LOGS : performs
+    USERS ||--o{ NOTIFICATIONS : receives
+    USERS ||--o{ TRACKING_EVENTS : records
+    CARRIERS ||--o{ SHIPMENTS : operates
+    LOCATIONS ||--o{ SHIPMENTS : originates_from
+    LOCATIONS ||--o{ SHIPMENTS : arrives_at
+    SHIPMENTS ||--o{ SHIPMENT_ITEMS : contains
+    SHIPMENTS ||--o{ TRACKING_EVENTS : tracks
+    SHIPMENTS ||--o{ SHIPMENT_EXCEPTIONS : experiences
+    SHIPMENTS ||--o{ NOTIFICATIONS : triggers
+
+    USERS {
+        bigint id PK
+        string name
+        string email UK
+        string role
+    }
+
+    CARRIERS {
+        bigint id PK
+        string code UK
+        string name
+        string contact_number
+    }
+
+    LOCATIONS {
+        bigint id PK
+        string name
+        string city
+        string country
+        decimal latitude
+        decimal longitude
+    }
+
+    SHIPMENTS {
+        bigint id PK
+        string shipment_number UK
+        bigint user_id FK
+        bigint carrier_id FK
+        bigint origin_location_id FK
+        bigint destination_location_id FK
+        string cargo_type
+        date expected_arrival_date
+        string status
+        boolean is_delayed
+    }
+
+    SHIPMENT_ITEMS {
+        bigint id PK
+        bigint shipment_id FK
+        string item_name
+        string sku
+        int quantity
+    }
+
+    TRACKING_EVENTS {
+        bigint id PK
+        bigint shipment_id FK
+        bigint created_by FK
+        string status
+        string location_description
+        timestamp occurred_at
+        boolean is_exception
+    }
+
+    SHIPMENT_EXCEPTIONS {
+        bigint id PK
+        bigint shipment_id FK
+        string exception_type
+        string severity
+        string status
+        timestamp detected_at
+        timestamp resolved_at
+    }
+
+    NOTIFICATIONS {
+        bigint id PK
+        bigint user_id FK
+        bigint shipment_id FK
+        string title
+        string type
+        timestamp read_at
+    }
+
+    AUDIT_LOGS {
+        bigint id PK
+        bigint user_id FK
+        string action
+        string target_entity
+        text details
+    }
 ```
+
+*(Static ERD image export is also available in [`Tabel ERD Cargo.png`](Tabel%20ERD%20Cargo.png).)*
 
 ### Data Dictionary (9 Tables)
 
