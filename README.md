@@ -70,7 +70,10 @@ Open `http://127.0.0.1:8000` in your browser.
 
 ---
 
-## Demo Accounts
+## Live Deployment & Demo Accounts
+- **Live URL:** [https://web-production-cb949254.up.railway.app](https://web-production-cb949254.up.railway.app)
+- **Public Shipment Lookup:** [https://web-production-cb949254.up.railway.app/track](https://web-production-cb949254.up.railway.app/track)
+
 | Role | Email | Password |
 | :--- | :--- | :--- |
 | **Administrator** | `admin@cargotrace.com` | `password123` |

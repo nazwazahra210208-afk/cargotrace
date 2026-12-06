@@ -89,9 +89,15 @@
             </form>
 
             <div class="pt-1">
-                <a href="{{ url('/login') }}" class="text-xs font-semibold text-navy-700 hover:underline">
-                    {{ session('locale', 'id') == 'en' ? 'Go to System Dashboard' : 'Masuk ke Dashboard Sistem' }}
-                </a>
+                @auth
+                    <a href="{{ $dashUrl }}" class="text-xs font-semibold text-navy-700 hover:underline">
+                        {{ session('locale', 'id') == 'en' ? 'Go to System Dashboard' : 'Masuk ke Dashboard Sistem' }}
+                    </a>
+                @else
+                    <a href="{{ url('/login') }}" class="text-xs font-semibold text-navy-700 hover:underline">
+                        {{ session('locale', 'id') == 'en' ? 'Go to System Dashboard' : 'Masuk ke Dashboard Sistem' }}
+                    </a>
+                @endauth
             </div>
         </div>
     </main>
