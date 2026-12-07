@@ -1,6 +1,6 @@
-# LAPORAN PROYEK AKHIR (UAS) — WEB PROGRAMMING 2
+# LAPORAN PROYEK AKHIR (UAS) — CARGOTRACE: GLOBAL SHIPMENT VISIBILITY & TRACKING PLATFORM
 
-**CargoTrace — Global Shipment Visibility & Tracking Platform**
+**Disusun guna memenuhi tugas mata kuliah Pemrograman Web**
 
 ---
 
@@ -9,9 +9,11 @@
 | Keterangan | Detail |
 | :--- | :--- |
 | **Nama Proyek** | CargoTrace — Global Shipment Visibility & Tracking Platform |
-| **Mata Kuliah** | Web Programming 2 (Ujian Akhir Semester) |
-| **Nama Mahasiswa / Kelompok** | *(Isi nama & NIM Anda / anggota kelompok)* |
-| **Dosen Pengampu** | *(Isi nama dosen pengampu)* |
+| **Mata Kuliah** | Pemrograman Web / Web Programming |
+| **Nama Mahasiswa** | Nazwa Zahra Sabrina (`250180121`) |
+| **Program Studi / Jurusan** | Program Studi Sistem Informasi, Jurusan Teknik Elektro, Fakultas Teknik |
+| **Institusi** | Universitas Malikussaleh (2026) |
+| **Dosen Pengampu** | Muhammad Ikhwani, S. Pd.I., M. Sc |
 | **Repository GitHub** | `https://github.com/nazwazahra210208-afk/cargotrace` |
 | **Live URL Aplikasi** | `https://web-production-cb949254.up.railway.app` |
 | **Halaman Pelacakan Publik** | `https://web-production-cb949254.up.railway.app/track` |
@@ -27,7 +29,7 @@
 
 ---
 
-## BAB 1 — Pendahuluan
+## BAB I — PENDAHULUAN
 
 ### 1.1 Latar Belakang Masalah
 Dalam operasional logistik dan pengiriman kargo maritim, informasi status perjalanan sering kali tersebar di berbagai pihak. Hal ini menimbulkan beberapa kendala utama:
@@ -42,7 +44,7 @@ Dalam operasional logistik dan pengiriman kargo maritim, informasi status perjal
 2. Pengendalian siklus hidup pengiriman (*shipment lifecycle*) melalui validasi transisi status di backend.
 3. Linimasa pelacakan historis (*tracking events*) dan visualisasi rute pada peta interaktif **Leaflet.js + OpenStreetMap**.
 4. Deteksi keterlambatan deterministik berdasarkan perbandingan `expected_arrival_date` terhadap waktu kedatangan aktual / estimasi terbaru / waktu saat ini, serta manajemen *exception* terstruktur.
-5. Dashboard KPI berbasis database dengan grafik **Chart.js**, pencarian/filter/pagination *server-side*, notifikasi *in-app*, dan *audit log*.
+5. Dashboard KPI berbasis database dengan grafik **Chart.js**, pencarian/filter/pagination *server-side*, notifikasi *in-app*, dan audit log.
 
 ### 1.3 Ruang Lingkup & Batasan Sistem
 - **Termasuk dalam Scope:**
@@ -60,7 +62,7 @@ Dalam operasional logistik dan pengiriman kargo maritim, informasi status perjal
 
 ---
 
-## BAB 2 — Analisis Kebutuhan, Role & Business Rules
+## BAB II — ANALISIS KEBUTUHAN, ROLE & BUSINESS RULES
 
 ### 2.1 Hak Akses Pengguna (Role-Based Access Control / RBAC)
 Seluruh route web dilindungi oleh middleware `auth` dan `App\Http\Middleware\CheckRole` (`routes/web.php`), sedangkan seluruh endpoint REST API dilindungi otentikasi Bearer Token dan pengecekan role/kepemilikan pada `App\Http\Controllers\Api\CargoApiController`.
@@ -107,7 +109,7 @@ CREATED ──▶ BOOKED ──▶ PICKED_UP ──▶ IN_TRANSIT ──▶ DELI
 
 ---
 
-## BAB 3 — Perancangan Sistem & Basis Data
+## BAB III — PERANCANGAN SISTEM & BASIS DATA
 
 ### 3.1 Tech Stack
 - **Backend:** PHP 8.3+ (dijalankan pada PHP 8.5 / 8.4 Docker), Laravel 13, Eloquent ORM, Laravel HTTP Client
@@ -144,7 +146,8 @@ Eloquent Models & MySQL 8+
 ```
 
 ### 3.3 Entity Relationship Diagram (ERD)
-*(Sertakan gambar `Tabel ERD Cargo.png` dari root repository ke dalam dokumen laporan Word/PDF Anda pada bagian ini.)*
+
+![Entity Relationship Diagram CargoTrace](../Tabel%20ERD%20Cargo.png)
 
 #### Penjelasan Cardinality & Keputusan Desain
 1. **`users` (1) → `shipments` (0..N):** Satu customer dapat memiliki banyak pengiriman, sedangkan setiap pengiriman dimiliki satu customer (`cascadeOnDelete`).
@@ -171,7 +174,7 @@ Eloquent Models & MySQL 8+
 
 ---
 
-## BAB 4 — Implementasi Fitur, REST API & Tampilan Aplikasi
+## BAB IV — IMPLEMENTASI FITUR, REST API & TAMPILAN APLIKASI
 
 ### 4.1 Integrasi Peta & Layanan Eksternal
 - **Peta Interaktif (Leaflet.js + OpenStreetMap):** Menampilkan marker Origin (hijau), Destination (merah), dan titik-titik `tracking_events` berkoordinat (navy untuk normal, amber untuk exception) yang dihubungkan garis rute serta dilengkapi popup status, waktu, lokasi, dan atribusi `OpenStreetMap contributors`.
@@ -187,16 +190,18 @@ Seluruh endpoint mengembalikan format JSON dengan status HTTP standar (`200`, `2
 - **Carriers, Locations & Exceptions:** `GET/POST /api/carriers`, `GET/POST /api/locations`, `GET/POST /api/shipments/{id}/exceptions`, `PATCH /api/exceptions/{id}`
 
 ### 4.3 Tampilan Antarmuka Aplikasi
-*(Tempelkan screenshot hasil aplikasi live di `https://web-production-cb949254.up.railway.app` pada setiap bagian berikut saat menyalin ke dokumen Word/PDF)*:
-1. **[Lampirkan Screenshot Halaman Login & `/track` Publik]**
-2. **[Lampirkan Screenshot Dashboard Administrator (KPI, Grafik Chart.js, Audit Log)]**
-3. **[Lampirkan Screenshot Dashboard Operator & Tabel Pengiriman (Search, Filter, Pagination)]**
-4. **[Lampirkan Screenshot Dashboard Customer (Notifikasi In-App & Riwayat Shipment)]**
-5. **[Lampirkan Screenshot Halaman Tracking Detail (5-Stage Stepper, Peta Leaflet + Titik Tracking, Cuaca, Timeline & Exception)]**
+Seluruh halaman utama aplikasi telah diverifikasi berjalan secara langsung pada server hosting Railway (`https://web-production-cb949254.up.railway.app`):
+1. Halaman Login (`/login`) dan Halaman Pelacakan Resi Publik (`/track`).
+2. Dashboard Administrator (`/admin/dashboard`) dengan KPI pengguna & shipment, grafik Chart.js, serta tabel Audit Logs.
+3. Dashboard Operator (`/dashboard`) dan Manajemen Pengiriman (`/shipments`) dengan pencarian, multi-filter, dan pagination.
+4. Dashboard Customer (`/dashboard`) dengan notifikasi *in-app*, *Quick Track*, dan riwayat shipment milik pelanggan.
+5. Halaman Tracking Detail (`/track/CRG-2026-001`) dengan 5-stage lifecycle stepper, spesifikasi cargo & *shipment items*, cuaca pelabuhan tujuan, peta interaktif Leaflet + titik tracking, serta linimasa & exception.
+
+*(Dokumentasi tangkapan layar terlampir pada dokumen laporan Word/PDF akhir.)*
 
 ---
 
-## BAB 5 — Keamanan, Pengujian & Deployment
+## BAB V — KEAMANAN, PENGUJIAN & DEPLOYMENT
 
 ### 5.1 Pengamanan Aplikasi
 1. **Password Hashing & Token:** Password disimpan menggunakan `Hash::make()` (Bcrypt); token API disimpan dalam bentuk hash `SHA-256` pada `users.api_token`.
@@ -207,7 +212,7 @@ Seluruh endpoint mengembalikan format JSON dengan status HTTP standar (`200`, `2
 ### 5.2 Hasil Pengujian (*Test Evidence*)
 
 #### A. Automated Feature Tests (`tests/Feature/CargoTraceTest.php`)
-Seluruh skenario diuji menggunakan PHPUnit (`11 tests, 93 assertions passed`), meliputi:
+Seluruh skenario diuji menggunakan PHPUnit meliputi:
 1. Login kredensial valid/invalid dan redirect halaman terproteksi saat belum login.
 2. Pembatasan otorisasi role Admin, Operator, dan isolasi shipment antar-Customer (`403`).
 3. Transisi lifecycle 5 tahap (`CREATED → BOOKED → PICKED_UP → IN_TRANSIT → DELIVERED`), penolakan transisi loncat/mundur, dan penguncian terminal `DELIVERED`.
@@ -218,17 +223,28 @@ Seluruh skenario diuji menggunakan PHPUnit (`11 tests, 93 assertions passed`), m
 8. Penanganan kegagalan API eksternal (`WeatherService` & `GeocodingService`) menggunakan `Http::fake()`.
 9. Eksekusi `DatabaseSeeder` dan verifikasi render `200 OK` seluruh halaman utama.
 
-- **[Lampirkan Screenshot Terminal Output `php artisan test` / PHPUnit]**
+**Ringkasan Hasil Eksekusi Automated Test:**
+Pengujian dijalankan menggunakan PHPUnit melalui file `tests/Feature/CargoTraceTest.php` dengan hasil **11 tests passed, 93 assertions, 0 failures, dan 0 errors**. Pengujian dapat direproduksi oleh penguji melalui perintah `php artisan test --filter=CargoTraceTest` (atau `DB_CONNECTION=sqlite DB_DATABASE=:memory: php artisan test --filter=CargoTraceTest` menggunakan SQLite in-memory).
 
 #### B. Pengujian REST API via Postman (`docs/CargoTrace.postman_collection.json`)
-- **[Lampirkan Screenshot Postman: Login (`200 OK`), Dashboard Metrics (`200 OK`), Create Shipment (`201 Created`), Invalid Transition (`422`), Report & Resolve Exception (`201`/`200`), Unauthorized (`401`), dan Forbidden (`403`)]**
+Seluruh endpoint REST API telah diuji terhadap server produksi (`https://web-production-cb949254.up.railway.app`) menggunakan koleksi Postman pada file `docs/CargoTrace.postman_collection.json`. Ringkasan hasil pengujian kontrak API adalah sebagai berikut:
+
+| Skenario Pengujian | Endpoint | Status HTTP yang Dihasilkan |
+| :--- | :--- | :--- |
+| Login & penerbitan Bearer token | `POST /api/login` | `200 OK` |
+| Pengambilan metrik dashboard & daftar shipment terpaginasi | `GET /api/dashboard/metrics`, `GET /api/shipments` | `200 OK` |
+| Pembuatan shipment baru, pencatatan tracking event, & pelaporan exception | `POST /api/shipments`, `POST /api/shipments/{id}/tracking`, `POST /api/shipments/{id}/exceptions` | `201 Created` |
+| Penyelesaian status exception (`OPEN` → `RESOLVED`) | `PATCH /api/exceptions/{id}` | `200 OK` |
+| Penolakan transisi status tidak valid / terminal lock `DELIVERED` | `PATCH /api/shipments/{id}` | `422 Unprocessable Content` |
+| Akses endpoint terproteksi tanpa Bearer token | `GET /api/shipments` | `401 Unauthorized` |
+| Akses shipment milik customer lain oleh akun customer | `GET /api/shipments/{id}` | `403 Forbidden` |
 
 ### 5.3 Deployment (Docker & Railway)
 Aplikasi di-deploy ke **Railway** menggunakan `Dockerfile` (PHP 8.4 CLI + ekstensi `pdo_mysql`, `mbstring`, `xml`, `curl`, `zip`) dan skrip `start.sh` yang secara otomatis menjalankan `php artisan config:clear`, `php artisan route:clear`, `php artisan migrate --force`, dan `php artisan db:seed --force` sebelum melayani trafik HTTP pada `$PORT`.
 
 ---
 
-## BAB 6 — Penutup
+## BAB VI — PENUTUP
 
 ### 6.1 Keterbatasan Sistem (*Known Limitations*) & Pengembangan Lanjutan (*Future Work*)
 1. **Saluran Notifikasi:** Saat ini notifikasi bersifat *in-app* berbasis database (`notifications`); pengembangan berikutnya dapat menambahkan notifikasi email/webhook berbasis antrean (*queued jobs*).
@@ -242,7 +258,3 @@ Aplikasi di-deploy ke **Railway** menggunakan `Dockerfile` (PHP 8.4 CLI + eksten
 - **OpenStreetMap & Nominatim Geocoding API** — ODbL / OpenStreetMap Contributors
 - **Chart.js** — MIT License
 - **OpenWeatherMap & Open-Meteo API** — Weather Data Visibility
-
----
-
-*Laporan disusun sesuai implementasi aktual pada repository `nazwazahra210208-afk/cargotrace`.*
